@@ -3,7 +3,7 @@
 
 **Last Updated:** 2026-11-28
 **Current Phase:** Phase 2 - SOP and Data Definition
-**Current Task:** Task 2-1 - Rule Specification
+**Current Task:** Task 2-3 - Synthetic Sample Data
 
 ## 1. Project Objective
 
@@ -19,7 +19,7 @@ data integrity awareness, and traceability.
 - [x] Phase 1: Development environment and GitHub setup
 - [ ] Phase 2: SOP and data definition
   - [x] Task 2-1: Rule specification draft
-  - [ ] Task 2-2: Fictional SOP configuration
+  - [x] Task 2-2: Fictional SOP configuration
   - [ ] Task 2-3: Synthetic sample data
   - [ ] Task 2-4: Test case definition
 - [ ] Phase 3: Python rule-based validation
@@ -35,6 +35,8 @@ data integrity awareness, and traceability.
 - docs/rule_specification.md: Rule definitions and design decisions
 - docs/development_log.md: Development history
 - PROJECT_STATUS.md: Current progress and handover information
+- docs/sop_acc_001.md: Fictional sample accessioning SOP
+- config/validation_rules.yaml: Machine-readable validation configuration
 
 ## 4. Confirmed Design Decisions
 
@@ -44,7 +46,7 @@ data integrity awareness, and traceability.
 - SA rules address sample acceptability.
 - There are currently 16 validation rules.
 - Sample quantity is recorded as Sufficient or Insufficient.
-- Sample types include Blood, Buccal swab, DBS, and Others.
+- Sample types include EDTA Whole Blood, Buccal swab, DBS, and Others.
 - Others requires a separate sample_type_other value.
 - Test types are restricted to WES, WGS, and Sanger.
 - Deterministic findings cannot be overridden by the LLM.
@@ -53,28 +55,27 @@ data integrity awareness, and traceability.
 
 ## 5. Next Task
 
-Task 2-2: Define fictional SOP criteria and create
-the YAML configuration file in config/.
+Task 2-3: Generate synthetic sample accessioning data.
 
 Required work:
-- Define allowed input values.
-- Define required fields.
-- Define sample-test compatibility criteria.
-- Define SOP references for SA rules.
-- Record the configuration and rule set version.
+- Create a CSV dataset containing all 14 input fields.
+- Include normal samples and predefined error scenarios.
+- Include non-standard sample types and free-text remarks.
+- Ensure coverage of all 16 deterministic validation rules.
+- Use entirely fictional identifiers and patient information.
 
 ## 6. Pending Decisions
 
-- Fictional sample-test compatibility matrix.
-- Final YAML configuration structure.
+- Synthetic dataset size and scenario coverage.
 - LLM provider and API integration method.
 - Review history storage format.
 
 ## 7. Known Limitations
 
+- Configuration smoke test passed.
 - Validation code has not been implemented.
-- No validation tests have been executed.
-- Fictional SOP criteria have not been finalized.
+- Individual validation rules have not been tested.
+- All SOP criteria are fictional.
 - This project is a PoC, not a validated clinical system.
 
 ## 8. AI Collaboration and Handover

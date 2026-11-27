@@ -1,0 +1,148 @@
+
+# Validation Configuration
+# Fictional laboratory criteria for demonstration only.
+
+rule_version: "0.1.0"
+
+sop:
+  document_id: "SOP-ACC-001"
+  version: "0.1.0"
+  document_path: "docs/sop_acc_001.md"
+
+required_fields:
+  - customer_id
+  - sample_id
+  - patient_id
+  - date_of_birth
+  - sex
+  - sample_type
+  - test_type
+  - collection_date
+  - received_date
+  - received_by
+  - quantity_status
+  - sample_condition
+
+optional_fields:
+  - sample_type_other
+  - remarks
+
+allowed_values:
+  sex:
+    - M
+    - F
+    - Unknown
+
+  sample_type:
+    - EDTA Whole Blood
+    - Buccal swab
+    - DBS
+    - Others
+
+  test_type:
+    - WES
+    - WGS
+    - Sanger
+
+  quantity_status:
+    - Sufficient
+    - Insufficient
+
+  sample_condition:
+    - Normal
+    - Abnormal
+
+sample_test_compatibility:
+  WES:
+    - EDTA Whole Blood
+    - Buccal swab
+    - DBS
+
+  WGS:
+    - EDTA Whole Blood
+    - Buccal swab
+
+  Sanger:
+    - EDTA Whole Blood
+    - Buccal swab
+    - DBS
+
+conditional_fields:
+  sample_type_other:
+    depends_on: sample_type
+    required_when: Others
+    empty_otherwise: true
+
+validation_settings:
+  date_format: "%Y-%m-%d"
+  trim_whitespace: true
+  case_sensitive: true
+
+rules:
+  DQ-001:
+    name: Missing Required Value
+    recommended_action: Confirm and provide the missing information.
+
+  DQ-002:
+    name: Duplicate Sample ID
+    recommended_action: Investigate duplicate sample records and confirm the correct identifiers.
+
+  DQ-003:
+    name: Invalid Date Format
+    recommended_action: Confirm the original date and correct its format or value.
+
+  DQ-004:
+    name: Invalid Birth and Collection Date Order
+    recommended_action: Verify the patient's birth date and sample collection date.
+
+  DQ-005:
+    name: Invalid Collection and Receipt Date Order
+    recommended_action: Verify the sample collection and receipt dates.
+
+  DQ-006:
+    name: Future Date
+    recommended_action: Confirm the recorded date against the source information.
+
+  DQ-007:
+    name: Undefined Sex Value
+    recommended_action: Verify the recorded sex value.
+
+  DQ-008:
+    name: Undefined Sample Type
+    recommended_action: Verify the sample type against the allowed values.
+
+  DQ-009:
+    name: Undefined Test Type
+    recommended_action: Verify the requested test type.
+
+  DQ-010:
+    name: Undefined Status Value
+    recommended_action: Confirm the recorded quantity or condition status.
+
+  DQ-011:
+    name: Missing Other Sample Type
+    recommended_action: Provide the specific sample type.
+
+  DQ-012:
+    name: Inconsistent Other Sample Type
+    recommended_action: Resolve the inconsistency between the selected and specified sample types.
+
+  SA-001:
+    name: Sample-Test Incompatibility
+    sop_reference: "SOP-ACC-001 §4.1"
+    recommended_action: Review the applicable SOP and confirm sample-test compatibility.
+
+  SA-002:
+    name: Insufficient Sample Quantity
+    sop_reference: "SOP-ACC-001 §4.2"
+    recommended_action: Review sample quantity requirements and assess recollection or exception handling.
+
+  SA-003:
+    name: Abnormal Sample Condition
+    sop_reference: "SOP-ACC-001 §4.3"
+    recommended_action: Investigate the abnormal condition and assess potential impact on testing.
+
+  SA-004:
+    name: Non-standard Sample Type
+    sop_reference: "SOP-ACC-001 §4.4"
+    recommended_action: Confirm the specific sample type and assess suitability with an authorized reviewer.

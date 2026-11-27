@@ -24,7 +24,7 @@
 | patient_id | Text | Yes |
 | date_of_birth | YYYY-MM-DD | Yes |
 | sex | M / F / Unknown | Yes |
-| sample_type | Blood / Buccal swab / DBS / Others | Yes |
+| sample_type | EDTA Whole EDTA Whole EDTA Whole Blood / Buccal swab / DBS / Others | Yes |
 | sample_type_other | Free text | Conditional |
 | test_type | WES / WGS / Sanger | Yes |
 | collection_date | YYYY-MM-DD | Yes |
@@ -66,7 +66,7 @@ Rule IDs must remain stable once established to maintain traceability between re
 | DQ-005 | Invalid Collection and Receipt Date Order | collection_date, received_date | received_date is earlier than collection_date | true |
 | DQ-006 | Future Date | date_of_birth, collection_date, received_date | Date is later than the validation reference date | true |
 | DQ-007 | Undefined Sex Value | sex | Value is not M, F, or Unknown | true |
-| DQ-008 | Undefined Sample Type | sample_type | Value is not Blood, Buccal swab, DBS, or Others | true |
+| DQ-008 | Undefined Sample Type | sample_type | Value is not EDTA Whole EDTA Whole EDTA Whole Blood, Buccal swab, DBS, or Others | true |
 | DQ-009 | Undefined Test Type | test_type | Value is not WES, WGS, or Sanger | true |
 | DQ-010 | Undefined Status Value | quantity_status, sample_condition | Value is not in the corresponding allowed value list | true |
 | DQ-011 | Missing Other Sample Type | sample_type, sample_type_other | sample_type is Others and sample_type_other is empty | true |
@@ -216,6 +216,8 @@ The SOP references for sample acceptability rules will be established in Task 2-
 | DD-011 | Allow a fixed validation reference date | Support reproducible date-related testing |
 | DD-012 | Use one-based data row numbering | Identify records even when sample_id is missing |
 | DD-013 | Include recommended actions in rule findings | Support consistent reviewer follow-up without automating final decisions |
+| DD-014 | Specify EDTA Whole Blood instead of generic Blood | Distinguish standard blood specimens from those collected using non-standard anticoagulants without adding unnecessary input fields |
+
 
 ## 11. Limitations
 
