@@ -2,8 +2,8 @@
 # Project Status
 
 **Last Updated:** 2026-11-28
-**Current Phase:** Phase 2 - SOP and Data Definition
-**Current Task:** Task 2-3 - Synthetic Sample Data
+**Current Phase:** Phase 3 - Python Rule-based Validation
+**Current Task:** Implement Deterministic Validation Engine
 
 ## 1. Project Objective
 
@@ -20,8 +20,8 @@ data integrity awareness, and traceability.
 - [ ] Phase 2: SOP and data definition
   - [x] Task 2-1: Rule specification draft
   - [x] Task 2-2: Fictional SOP configuration
-  - [ ] Task 2-3: Synthetic sample data
-  - [ ] Task 2-4: Test case definition
+  - [x] Task 2-3: Synthetic sample data
+  - [x] Task 2-4: Test case definition
 - [ ] Phase 3: Python rule-based validation
 - [ ] Phase 4: LLM-assisted review
 - [ ] Phase 5: Human-in-the-loop and review history
@@ -37,6 +37,8 @@ data integrity awareness, and traceability.
 - PROJECT_STATUS.md: Current progress and handover information
 - docs/sop_acc_001.md: Fictional sample accessioning SOP
 - config/validation_rules.yaml: Machine-readable validation configuration
+- data/synthetic_samples.csv: Synthetic input dataset
+- tests/expected_findings.csv: Predefined expected rule findings
 
 ## 4. Confirmed Design Decisions
 
@@ -55,27 +57,30 @@ data integrity awareness, and traceability.
 
 ## 5. Next Task
 
-Task 2-3: Generate synthetic sample accessioning data.
+Phase 3: Implement the deterministic Python validation engine.
 
 Required work:
-- Create a CSV dataset containing all 14 input fields.
-- Include normal samples and predefined error scenarios.
-- Include non-standard sample types and free-text remarks.
-- Ensure coverage of all 16 deterministic validation rules.
-- Use entirely fictional identifiers and patient information.
+- Load and validate YAML configuration.
+- Load CSV input without modifying the original data.
+- Implement all 16 DQ and SA rules.
+- Implement rule dependencies and execution order.
+- Generate structured validation findings.
+- Compare actual findings with predefined expected findings.
+- Add automated tests for boundary and exception cases.
 
 ## 6. Pending Decisions
 
-- Synthetic dataset size and scenario coverage.
 - LLM provider and API integration method.
 - Review history storage format.
 
 ## 7. Known Limitations
 
-- Configuration smoke test passed.
-- Validation code has not been implemented.
-- Individual validation rules have not been tested.
-- All SOP criteria are fictional.
+- Configuration and CSV loading smoke tests passed.
+- Validation code has not yet been implemented.
+- Expected rule findings have not yet been verified.
+- Additional boundary and exception tests are required.
+- LLM evaluation has not yet been performed.
+- All data and SOP criteria are fictional.
 - This project is a PoC, not a validated clinical system.
 
 ## 8. AI Collaboration and Handover

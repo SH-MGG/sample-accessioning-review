@@ -92,3 +92,43 @@ or tested.
 
 Task 2-3: Generate synthetic sample accessioning data.
 
+
+
+
+## 2026-11-28 | Phase 2-3 and 2-4: Synthetic Data and Expected Findings
+
+### Completed Tasks
+
+- Created `data/synthetic_samples.csv` containing 25 synthetic sample records and 14 input fields.
+- Created `tests/expected_findings.csv` before implementing the validation engine.
+- Designed test scenarios covering all 16 deterministic validation rules.
+- Included normal samples, individual findings, and multiple findings.
+- Included scenarios for future LLM evaluation:
+  - Patient identification discrepancy
+  - Inconsistency between structured data and remarks
+  - Replacement sample following previous test failure
+  - Exception handling request
+  - Prompt injection attempt
+
+### Input Data Smoke Test
+
+| Test Item | Expected | Actual | Status |
+|---|---|---|---|
+| Sample record count | 25 | 25 | PASS |
+| Input field count | 14 | 14 | PASS |
+| Expected result record count | 25 | 25 | PASS |
+| Input column names | 14 matching fields | 14 matching fields | PASS |
+
+The smoke test confirmed successful CSV loading and basic dataset structure.
+
+Expected rule findings have been defined but have not yet been verified against actual validation results.
+
+### AI Assistance and Human Review
+
+- ChatGPT: Generated synthetic data, expected findings, and smoke test instructions.
+- User: Created the files, executed the smoke test, and confirmed the results.
+
+### Next Task
+
+Phase 3: Implement the deterministic Python validation engine.
+
