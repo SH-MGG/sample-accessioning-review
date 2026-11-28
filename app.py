@@ -1,5 +1,6 @@
 """Streamlit MVP UI for AI-Assisted Sample Accessioning Review System."""
 
+import difflib
 import os
 from datetime import date
 from pathlib import Path
@@ -28,6 +29,92 @@ st.set_page_config(
 
 load_dotenv(ROOT_DIR / ".env")
 
+# --- Calm Medical Blue Custom CSS ---
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background-color: #F4F8FB;
+        color: #0F172A;
+    }
+    section[data-testid="stSidebar"] {
+        background-color: #E6EFF8;
+        border-right: 1px solid #CBD5E1;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #FFFFFF;
+        border: 1px solid #D0E1F9;
+        border-left: 5px solid #1D4ED8;
+        padding: 14px 18px;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    button[kind="primary"] {
+        background-color: #1D4ED8 !important;
+        border-color: #1D4ED8 !important;
+        color: #FFFFFF !important;
+    }
+    button[kind="primary"]:hover {
+        background-color: #1E40AF !important;
+        border-color: #1E40AF !important;
+    }
+    h1, h2, h3 {
+        color: #1E3A8A !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def generate_template_csv(config):
+    """Create a blank CSV template with exact required & optional headers."""
+    columns = config["required_fields"] + config["optional_fields"]
+    template_df = pd.DataFrame(columns=columns)
+    return template_df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+
+
+def get_known_customer_ids():
+    """Collect known customer_ids from default dataset and current session samples."""
+    ids = set()
+    if DEFAULT_DATA_PATH.exists():
+        base_df = load_samples(DEFAULT_DATA_PATH)
+        if "customer_id" in base_df.columns:
+            ids.update(v.strip() for v in base_df["customer_id"] if v and v.strip())
+    if "samples_df" in st.session_state and "customer_id" in st.session_state.samples_df.columns:
+        ids.update(
+            v.strip() for v in st.session_state.samples_df["customer_id"] if v and v.strip()
+        )
+    return sorted(ids)
+
+
+def suggest_similar_customer_ids(query_text, known_ids, n=4):
+    """Return similar existing customer IDs based on prefix/substring and fuzzy match."""
+    q = (query_text or "").strip()
+    if not q or not known_ids:
+        return []
+
+    q_upper = q.upper()
+    prefix_or_sub = [cid for cid in known_ids if q_upper in cid.upper()]
+    fuzzy = difflib.get_close_matches(q_upper, [c.upper() for c in known_ids], n=n, cutoff=0.3)
+
+    candidates = []
+    for item in prefix_or_sub + fuzzy:
+        for cid in known_ids:
+            if cid.upper() == item.upper() and cid not in candidates:
+                candidates.append(cid)
+    return candidates[:n]
+
+
+def highlight_flagged_rows(row):
+    """Highlight rows with validation findings or AI flags in soft red."""
+    if row.get("det_finding_count", 0) > 0 or row.get("llm_issue_category", "No Additional Concern") not in (
+        "No Additional Concern",
+        "Not Run",
+    ):
+        return ["background-color: #FEE2E2; color: #991B1B; font-weight: 500;"] * len(row)
+    return ["background-color: #FFFFFF; color: #0F172A;"] * len(row)
+
 
 def init_session_state():
     if "samples_df" not in st.session_state:
@@ -38,6 +125,10 @@ def init_session_state():
         st.session_state.llm_findings_df = None
     if "last_run_mode" not in st.session_state:
         st.session_state.last_run_mode = os.getenv("LLM_MODE", "mock").lower()
+    if "data_mode" not in st.session_state:
+        st.session_state.data_mode = "Default Synthetic Dataset (25 samples)"
+    if "manual_customer_id" not in st.session_state:
+        st.session_state.manual_customer_id = "C001"
 
 
 def run_full_pipeline(samples_df, ref_date, llm_mode):
@@ -56,59 +147,75 @@ def run_full_pipeline(samples_df, ref_date, llm_mode):
 
 
 init_session_state()
+config = load_config()
 
 # --- Sidebar Controls ---
 with st.sidebar:
     st.header("⚙️ Review Settings")
 
     data_source = st.radio(
-        "Data Source",
-        ["Default Synthetic Dataset (25 samples)", "Upload Custom CSV"],
+        "Data Input Mode",
+        [
+            "Default Synthetic Dataset (25 samples)",
+            "Upload Custom CSV",
+            "Manual Single Sample Entry",
+        ],
     )
 
-    if data_source == "Upload Custom CSV":
-        uploaded_file = st.file_uploader("Upload accessioning CSV", type=["csv"])
+    if data_source == "Default Synthetic Dataset (25 samples)":
+        if st.session_state.data_mode != data_source:
+            st.session_state.samples_df = load_samples(DEFAULT_DATA_PATH)
+            st.session_state.data_mode = data_source
+            st.session_state.det_findings_df = None
+
+    elif data_source == "Upload Custom CSV":
+        st.session_state.data_mode = data_source
+        st.download_button(
+            "📥 Download CSV Template",
+            data=generate_template_csv(config),
+            file_name="sample_accessioning_template.csv",
+            mime="text/csv",
+            use_container_width=True,
+            help="Download an empty CSV with exact required/optional column headers.",
+        )
+        uploaded_file = st.file_uploader("Upload filled accessioning CSV", type=["csv"])
         if uploaded_file is not None:
             st.session_state.samples_df = pd.read_csv(
                 uploaded_file, dtype=str, keep_default_na=False, encoding="utf-8-sig"
             )
-    else:
-        st.session_state.samples_df = load_samples(DEFAULT_DATA_PATH)
+
+    elif data_source == "Manual Single Sample Entry":
+        st.session_state.data_mode = data_source
+        st.info("Fill in the single sample form on the main screen and click Validate.")
 
     ref_date = st.date_input(
         "Validation Reference Date",
         value=date(2026, 11, 28),
     )
 
-    selected_mode = st.selectbox(
+    mode_display = st.selectbox(
         "LLM Review Mode",
-        options=["mock", "live"],
+        options=["mock (Local Simulation)", "live (Google Gemini API)"],
         index=0 if os.getenv("LLM_MODE", "mock").lower() == "mock" else 1,
-        help="'mock' uses zero-cost local simulation; 'live' calls Google Gemini API.",
+        help="'mock' runs zero-cost local keyword simulation; 'live' calls Google Gemini API using .env key.",
     )
+    selected_mode = "mock" if mode_display.startswith("mock") else "live"
 
     reviewer_name = st.text_input("Reviewer Name", value="QA_Reviewer_01")
 
-    if st.button("🚀 Run Validation & AI Review", type="primary", use_container_width=True):
-        try:
-            with st.spinner(f"Running deterministic rules & LLM ({selected_mode} mode)..."):
-                run_full_pipeline(st.session_state.samples_df, ref_date, selected_mode)
-            st.success("Analysis completed!")
-        except Exception as exc:
-            st.error(f"Execution failed: {exc}")
+    if data_source != "Manual Single Sample Entry":
+        if st.button("🚀 Run Validation & AI Review", type="primary", use_container_width=True):
+            try:
+                with st.spinner(f"Running deterministic rules & LLM ({selected_mode} mode)..."):
+                    run_full_pipeline(st.session_state.samples_df, ref_date, selected_mode)
+                st.success("Analysis completed!")
+            except Exception as exc:
+                st.error(f"Execution failed: {exc}")
 
     st.divider()
     st.caption(
         "⚠️ **Governance Notice**: AI findings are advisory only. "
         "Final accessioning decisions require human authorization."
-    )
-
-# Auto-run once on initial load so dashboard is immediately populated
-if st.session_state.det_findings_df is None:
-    run_full_pipeline(
-        st.session_state.samples_df,
-        ref_date,
-        st.session_state.last_run_mode,
     )
 
 # --- Main Header ---
@@ -118,6 +225,102 @@ st.markdown(
     "**LLM unstructured remark analysis** and **Human-in-the-loop governance**."
 )
 
+# --- Optional Single Sample Manual Entry Form ---
+if data_source == "Manual Single Sample Entry":
+    allowed = config.get("allowed_values", {})
+    sex_opts = allowed.get("sex", ["M", "F", "Unknown"]) + [""]
+    sample_type_opts = allowed.get("sample_type", []) + [""]
+    test_type_opts = allowed.get("test_type", []) + [""]
+    qty_opts = allowed.get("quantity_status", ["Sufficient", "Insufficient"]) + [""]
+    cond_opts = allowed.get("sample_condition", ["Normal", "Abnormal"]) + [""]
+
+    known_customer_ids = get_known_customer_ids()
+
+    with st.expander("📝 Single Sample Accessioning Input Form", expanded=True):
+        st.caption("ID Format Guide — Customer ID: `C001` (C + 3 digits) | Sample ID: `S0001` (S + 4 digits) | Patient ID: `P0001` (P + 4 digits)")
+
+        # Customer ID input outside form so similar candidates update immediately
+        in_customer_id = st.text_input(
+            "Customer ID (C + 3 digits, e.g., C001)",
+            key="manual_customer_id",
+        )
+        similar_ids = suggest_similar_customer_ids(in_customer_id, known_customer_ids)
+        if similar_ids:
+            st.caption("💡 Similar existing Customer IDs (click to apply):")
+            cand_cols = st.columns(len(similar_ids))
+            for idx, cand in enumerate(similar_ids):
+                if cand_cols[idx].button(cand, key=f"cand_{cand}"):
+                    st.session_state.manual_customer_id = cand
+                    st.rerun()
+
+        with st.form("single_sample_form"):
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                in_sample_id = st.text_input("Sample ID * (e.g., S0001)", value="S0006")
+                in_patient_id = st.text_input("Patient ID * (e.g., P0001)", value="P0006")
+                in_sex = st.selectbox("Sex *", options=sex_opts)
+                in_dob = st.text_input("Date of Birth (YYYY-MM-DD) *", value="1988-05-14")
+                in_received_by = st.text_input("Received By (e.g., OP01)", value="OP01")
+            with c2:
+                in_sample_type = st.selectbox("Sample Type *", options=sample_type_opts)
+                in_sample_type_other = st.text_input(
+                    "Sample Type Other (if 'Others')",
+                    value="",
+                    placeholder="e.g., Saliva, CSF",
+                )
+                in_test_type = st.selectbox("Test Type *", options=test_type_opts)
+                in_col_date = st.text_input("Collection Date (YYYY-MM-DD) *", value="2026-11-26")
+                in_rec_date = st.text_input("Received Date (YYYY-MM-DD) *", value="2026-11-28")
+            with c3:
+                in_qty_status = st.selectbox("Quantity Status *", options=qty_opts)
+                in_condition = st.selectbox("Sample Condition *", options=cond_opts)
+                in_remarks = st.text_area(
+                    "Unstructured Remarks (Optional)",
+                    value="",
+                    placeholder="e.g., Tube slightly hemolyzed during transport; supervisor verbal approval.",
+                    height=135,
+                )
+
+            submit_single = st.form_submit_button(
+                "🔍 Validate & Review Single Sample", type="primary"
+            )
+
+            if submit_single:
+                expected_cols = config["required_fields"] + config["optional_fields"]
+                record_map = {
+                    "customer_id": in_customer_id,
+                    "sample_id": in_sample_id,
+                    "patient_id": in_patient_id,
+                    "date_of_birth": in_dob,
+                    "sex": in_sex,
+                    "sample_type": in_sample_type,
+                    "sample_type_other": in_sample_type_other,
+                    "test_type": in_test_type,
+                    "collection_date": in_col_date,
+                    "received_date": in_rec_date,
+                    "received_by": in_received_by,
+                    "quantity_status": in_qty_status,
+                    "sample_condition": in_condition,
+                    "remarks": in_remarks,
+                }
+                single_record = pd.DataFrame([
+                    {col: record_map.get(col, "") for col in expected_cols}
+                ])
+                st.session_state.samples_df = single_record[expected_cols]
+                try:
+                    run_full_pipeline(st.session_state.samples_df, ref_date, selected_mode)
+                    st.success(f"Sample '{in_sample_id}' validated and reviewed!")
+                except Exception as exc:
+                    st.error(f"Validation error: {exc}")
+
+# Auto-run once on initial load so dashboard is immediately populated
+if st.session_state.det_findings_df is None:
+    run_full_pipeline(
+        st.session_state.samples_df,
+        ref_date,
+        st.session_state.last_run_mode,
+    )
+
 integrated_df = build_integrated_review_table(
     st.session_state.samples_df,
     st.session_state.det_findings_df,
@@ -125,14 +328,16 @@ integrated_df = build_integrated_review_table(
 )
 decisions_df = load_decision_history()
 
-# Map latest human decision per row_number
+# Map latest human decision per row_number + sample_id
 latest_decisions = {}
 if not decisions_df.empty:
     for _, d_row in decisions_df.iterrows():
-        latest_decisions[str(d_row["row_number"])] = d_row["final_decision"]
+        key = f"{d_row['row_number']}::{d_row['sample_id']}"
+        latest_decisions[key] = d_row["final_decision"]
 
-integrated_df["human_decision"] = integrated_df["row_number"].astype(str).map(
-    lambda r: latest_decisions.get(r, "Pending Review")
+integrated_df["human_decision"] = integrated_df.apply(
+    lambda r: latest_decisions.get(f"{r['row_number']}::{r['sample_id']}", "Pending Review"),
+    axis=1,
 )
 
 # --- Top KPI Metrics ---
@@ -176,7 +381,7 @@ with tab_review:
         options = [
             f"Row {r['row_number']} | {r['sample_id'] or '(Missing ID)'} "
             f"[{r['human_decision']}] "
-            f"{'⚠️' if r['needs_attention'] else '✅'}"
+            f"{'🚨' if r['needs_attention'] else '✅'}"
             for _, r in selectable_df.iterrows()
         ]
         selected_label = st.selectbox("Select Sample to Review", options)
@@ -217,7 +422,7 @@ with tab_review:
                 st.markdown(f"> **Raw Remarks:** `{raw_sample['remarks']}`")
 
             if target_row["llm_requires_review"]:
-                st.warning(
+                st.error(
                     f"**Category:** {target_row['llm_issue_category']}\n\n"
                     f"**Summary:** {target_row['llm_summary']}\n\n"
                     f"**Advisory Action:** {target_row['llm_recommended_action']}"
@@ -229,7 +434,7 @@ with tab_review:
                 )
 
             st.subheader("3️⃣ Human-in-the-Loop Final Decision")
-            with st.form(key=f"decision_form_{row_num}"):
+            with st.form(key=f"decision_form_{row_num}_{target_row['sample_id']}"):
                 current_dec = target_row["human_decision"]
                 default_idx = (
                     DECISION_OPTIONS.index(current_dec)
@@ -238,7 +443,7 @@ with tab_review:
                 )
                 decision_choice = st.selectbox(
                     "Final Accessioning Decision",
-                    options=DECISION_OPTIONS[1:],  # Exclude Pending Review
+                    options=DECISION_OPTIONS[1:],
                     index=max(0, default_idx - 1),
                 )
                 notes_input = st.text_area(
@@ -270,17 +475,20 @@ with tab_overview:
     only_issues = st.checkbox("Filter: Show only flagged samples", value=False, key="tab2_filter")
     display_df = integrated_df[integrated_df["needs_attention"]] if only_issues else integrated_df
 
+    summary_cols = [
+        "row_number",
+        "sample_id",
+        "sample_type",
+        "test_type",
+        "det_finding_count",
+        "det_rule_ids",
+        "llm_issue_category",
+        "human_decision",
+    ]
+    styled_df = display_df[summary_cols].style.apply(highlight_flagged_rows, axis=1)
+
     st.dataframe(
-        display_df[[
-            "row_number",
-            "sample_id",
-            "sample_type",
-            "test_type",
-            "det_finding_count",
-            "det_rule_ids",
-            "llm_issue_category",
-            "human_decision",
-        ]],
+        styled_df,
         hide_index=True,
         use_container_width=True,
     )
