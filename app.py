@@ -230,7 +230,7 @@ with st.sidebar:
 
     ref_date = st.date_input(
         "Validation Reference Date",
-        value=date(2026, 11, 28),
+        value=date.today(),
     )
 
     mode_display = st.selectbox(
@@ -483,7 +483,7 @@ with tab_review:
                 st.session_state.det_findings_df["row_number"] == row_num
             ]
             if det_sub.empty:
-                st.success("✅ Passed all 16 deterministic validation rules.")
+                st.success(f"✅ No findings under the {len(config['rules'])} configured deterministic rules.")
             else:
                 for _, f in det_sub.iterrows():
                     st.error(

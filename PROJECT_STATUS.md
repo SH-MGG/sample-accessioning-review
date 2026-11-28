@@ -1,109 +1,23 @@
-
 # Project Status
 
-**Last Updated:** 2026-11-28
-**Current Phase:** Phase 4 - LLM-assisted Review
-**Current Task:** Implement LLM Review Module
+**Updated:** 2026-11-29 KST  
+**Phase:** 9 — configuration and documentation; final local verification pending.
 
-## 1. Project Objective
+## Current baseline
 
-Develop an AI-assisted sample accessioning review system
-for a fictional molecular diagnostic laboratory.
+- Patch B commit `6612948`, 71/71 automated cases passed on owner Windows environment.
+- Core mock-mode PoC implemented: 14 fields, 16 rules, 25 synthetic records, 20 deterministic findings, 8 mock flags.
+- Initial UAT 7 PASS / 1 BLOCKED. Patch B manual checklist reported passing; Patch A S0016 screenshot confirmed, remaining checklist not individually confirmed.
+- Live Gemini response not verified (repeated 503); model set to provider-recommended `gemini-3.8-flash`.
+- Patch C updates setup and reports; final pytest and UI checks are pending.
 
-The project demonstrates domain-specific workflow improvement,
-deterministic validation, LLM-assisted review, human oversight,
-data integrity awareness, and traceability.
+## Source of truth and handover
 
-## 2. Progress
+Read README, AI_GUIDELINES, rule specification, fictional SOP, development log, validation report, UAT report, issue log and independent review matrix. Git history is the source of truth. Preserve local audit logs; do not commit keys or runtime exports. Only synthetic data permitted. No clinical/GxP compliance claim.
 
-- [x] Phase 1: Development environment and GitHub setup
-- [x] Phase 2: SOP and data definition
-  - [x] Task 2-1: Rule specification draft
-  - [x] Task 2-2: Fictional SOP configuration
-  - [x] Task 2-3: Synthetic sample data
-  - [x] Task 2-4: Test case definition
-- [x] Phase 3: Python rule-based validation
-- [ ] Phase 4: LLM-assisted review
-- [ ] Phase 5: Human-in-the-loop and review history
-- [ ] Phase 6: Streamlit UI
-- [ ] Phase 7: Testing and portfolio documentation
+## Next steps
 
-## 3. Source of Truth
-
-- README.md: Project overview
-- docs/requirements_freeze.txt: Frozen requirements
-- docs/rule_specification.md: Rule definitions and design decisions
-- docs/development_log.md: Development history
-- PROJECT_STATUS.md: Current progress and handover information
-- docs/sop_acc_001.md: Fictional sample accessioning SOP
-- config/validation_rules.yaml: Machine-readable validation configuration
-- data/synthetic_samples.csv: Synthetic input dataset
-- tests/expected_findings.csv: Predefined expected rule findings
-- src/validator.py: Deterministic validation engine
-- tests/test_validator.py: Automated validation tests
-- docs/validation_report.md: Executed validation results
-
-## 4. Confirmed Design Decisions
-
-- CSV is the primary input method.
-- The input dataset contains 14 fields.
-- DQ rules address input data quality.
-- SA rules address sample acceptability.
-- There are currently 16 validation rules.
-- Sample quantity is recorded as Sufficient or Insufficient.
-- Sample types include EDTA Whole Blood, Buccal swab, DBS, and Others.
-- Others requires a separate sample_type_other value.
-- Test types are restricted to WES, WGS, and Sanger.
-- Deterministic findings cannot be overridden by the LLM.
-- Final accessioning decisions require human authorization.
-- All sample data and SOP criteria are fictional.
-
-## 5. Next Task
-
-Phase 4: Implement LLM-assisted review.
-
-Required work:
-- Define the LLM prompt and structured output format.
-- Minimize information shared with the LLM.
-- Implement mock mode and actual API integration.
-- Prevent LLM modification of deterministic findings.
-- Handle invalid responses and API failures.
-- Evaluate unstructured remarks and prompt injection cases.
-
-## 6. Pending Decisions
-
-- LLM provider and API integration method.
-- Review history storage format.
-
-## 7. Known Limitations
-
-- Deterministic validation tests: 21/21 passed.
-- All 16 defined rules are covered by test scenarios.
-- Complete code coverage has not been established.
-- Persistent validation metadata requires further work.
-- Comprehensive configuration validation is not implemented.
-- LLM review has not yet been implemented or evaluated.
-- Human review workflow and UI are not yet implemented.
-- All data and SOP criteria are fictional.
-- This project is a PoC, not a validated clinical system.
-
-## 8. AI Collaboration and Handover
-
-Both Claude and ChatGPT may assist with development.
-
-When continuing development:
-1. Read the existing project files.
-2. Review this status document and the development log.
-3. Preserve confirmed requirements and design decisions.
-4. Explain proposed changes before modifying the design.
-5. Provide step-by-step instructions suitable for a beginner.
-6. Do not claim that unexecuted tests have passed.
-7. Update the development log and project status after each task.
-8. Maintain clear Git commit history.
-
-The user retains responsibility for domain-specific decisions,
-review, and final approval.
-
+Verify installed SDK version and dependencies, run final regression, confirm default reference date and UI, untrack runtime CSVs without deleting local copies, then commit. Live test remains optional to complete mock-mode portfolio, but must stay labeled BLOCKED until successful.
 
 ## 9. Future Enhancements / Backlog
 
@@ -207,3 +121,13 @@ and sample-level LLM review without unnecessary modification.
 
 The current MVP uses manually entered reviewer identifiers
 without authentication or authorization verification.
+
+### FE-003: Persistent Sample Accessioning Database
+
+Post-MVP: persist submissions, source data, review runs and historical evidence; support search, cross-submission duplicate handling and transactional multi-process storage. Current CSV audit is not tamper-proof.
+
+### FE-004: API Error Handling and Retry
+
+Post-MVP: bounded exponential backoff, retain deterministic findings when AI fails, clearly mark unavailable review, never silently fall back to mock.
+
+Additional deferred work: broader boundary tests, configuration schema checks, UI automation, free-text de-identification, authenticated access and refactoring.

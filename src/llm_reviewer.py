@@ -225,7 +225,7 @@ def review_single_sample(
 
     active_mode = (mode or os.getenv("LLM_MODE", "mock")).strip().lower()
     active_key = api_key or os.getenv("LLM_API_KEY", "")
-    active_model = model_name or os.getenv("LLM_MODEL", "gemini-2.5-flash")
+    active_model = model_name or os.getenv("LLM_MODEL", "gemini-3.8-flash")
     template = prompt_template or load_prompt_template()
 
     if active_mode == "mock":

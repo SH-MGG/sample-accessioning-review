@@ -1,4 +1,4 @@
-﻿# Virtual environment
+# Virtual environment
 .venv/
 
 # Secrets (never commit API keys)
@@ -17,3 +17,10 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Local runtime artifacts (curated evidence lives under docs/evidence/)
+outputs/*.csv
+outputs/*.txt
+outputs/*.tmp
+.env.*
+!.env.example

@@ -170,10 +170,10 @@ The following review statuses are used:
 
 | Status | Definition |
 |---|---|
-| Pending | Final review has not been completed |
-| Accepted | Sample accessioning has been approved |
+| Pending Review | Final review has not been completed |
+| Accept | Sample accessioning has been approved |
 | On Hold | Additional information or assessment is required |
-| Rejected | Sample accessioning has been declined |
+| Reject | Sample accessioning has been declined |
 
 Only an authorized human reviewer may determine
 the final accessioning status.
@@ -193,6 +193,10 @@ The following information should be retained:
 - Decision rationale
 - Reviewer identification
 - Review date and time
+
+### 7.1 PoC implementation boundary
+
+New human decisions require an explicit reviewer identifier and a rationale when findings require attention. The audit CSV records dataset and review-context IDs, reference date, rule/SOP/model/prompt metadata, finding evidence and an offset-aware timestamp. Legacy records, including `Hold / Query Submitter`, are retained; that label is displayed as `On Hold` when applicable. Decisions from a different context are not applied automatically. The original input and full historical runs are not persisted by this PoC; hashes cannot reconstruct them. Reviewer identity is self-entered, not authenticated. CSV storage is not a tamper-proof audit system.
 
 ## 8. Limitations
 

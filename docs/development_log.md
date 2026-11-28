@@ -1,4 +1,4 @@
-﻿# Development Log
+# Development Log
 
 ## 2026-11-28 | Phase 1-1: Development environment
 
@@ -182,3 +182,19 @@ sample remarks and non-standard sample information.
   aggregation and LLM-assisted interpretation.
 - Recorded the proposal in PROJECT_STATUS.md.
 - Implementation deferred to prioritize core MVP completion.
+
+## Phase 4–6: Hybrid review and UI (2026-11-28–29 KST)
+
+Gemini primary implementation with ChatGPT planning/QA and owner execution: mock and Gemini adapter, integrated findings, human decision CSV, Streamlit input modes and downloads. Initial regression 29/29. Commit `d80539f`.
+
+## Phase 7: UAT and defect correction
+
+Owner ran manual scenarios and discovered cross-dataset decision leakage. ChatGPT assisted root-cause analysis, dataset hashing and regression tests. 34/34, commit `8deac90`. UI improvements FIX-001–007 and UX-001, 37/37, commit `c1004bc`; tag `v0.1.0-pre-audit`. Gemini API setup produced key error, 404 model unavailability and repeated 503; Live UAT blocked.
+
+## Phase 8: Independent review and risk-based remediation
+
+Claude static review and probes identified 17 findings. ChatGPT prioritized and implemented Patch A (AI safety, 57/57, `9399c20`) and Patch B (audit integrity, 71/71, `6612948`). Owner applied patches, ran local pytest and manual checks. See issue log and review matrix for residual risks.
+
+## Phase 9: Configuration and portfolio documentation
+
+Patch C aligns documentation and configuration, preserves redacted test evidence, and updates default model/date. Fresh local dependency installation, regression and final UI checks remain pending.

@@ -1,0 +1,46 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- <PROJECT_ROOT>\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <PROJECT_ROOT>
+plugins: anyio-4.16.0
+collecting ... collected 37 items
+
+tests/test_llm_reviewer.py::test_mock_mode_empty_remarks PASSED          [  2%]
+tests/test_llm_reviewer.py::test_mock_mode_instruction_injection PASSED  [  5%]
+tests/test_llm_reviewer.py::test_mock_mode_sample_condition_and_label PASSED [  8%]
+tests/test_llm_reviewer.py::test_normalize_llm_response_enforces_schema_rules PASSED [ 10%]
+tests/test_llm_reviewer.py::test_build_sample_payload_separates_untrusted_remarks PASSED [ 13%]
+tests/test_llm_reviewer.py::test_batch_review_mock PASSED                [ 16%]
+tests/test_review_manager.py::test_build_integrated_review_table PASSED  [ 18%]
+tests/test_review_manager.py::test_save_and_load_human_decision PASSED   [ 21%]
+tests/test_review_manager.py::test_cross_dataset_decision_isolation PASSED [ 24%]
+tests/test_review_manager.py::test_dataset_identity_column_order_and_row_order PASSED [ 27%]
+tests/test_review_manager.py::test_duplicate_id_decisions_remain_independent PASSED [ 29%]
+tests/test_review_manager.py::test_legacy_history_preserved_but_not_applied PASSED [ 32%]
+tests/test_review_manager.py::test_missing_dataset_id_rejected PASSED    [ 35%]
+tests/test_review_manager.py::test_legacy_hold_label_preserved PASSED    [ 37%]
+tests/test_review_manager.py::test_no_review_input_is_not_applicable PASSED [ 40%]
+tests/test_review_manager.py::test_pending_cannot_be_saved PASSED        [ 43%]
+tests/test_validator.py::test_expected_findings PASSED                   [ 45%]
+tests/test_validator.py::test_all_rules_covered PASSED                   [ 48%]
+tests/test_validator.py::test_total_findings PASSED                      [ 51%]
+tests/test_validator.py::test_original_data_preserved PASSED             [ 54%]
+tests/test_validator.py::test_duplicate_sample_ids PASSED                [ 56%]
+tests/test_validator.py::test_normal_samples PASSED                      [ 59%]
+tests/test_validator.py::test_multiple_findings PASSED                   [ 62%]
+tests/test_validator.py::test_human_review_required PASSED               [ 64%]
+tests/test_validator.py::test_rule_version PASSED                        [ 67%]
+tests/test_validator.py::test_date_parsing[2024-02-29-expected0] PASSED  [ 70%]
+tests/test_validator.py::test_date_parsing[2026-02-29-None] PASSED       [ 72%]
+tests/test_validator.py::test_date_parsing[2026-02-30-None] PASSED       [ 75%]
+tests/test_validator.py::test_date_parsing[2026-1-01-None] PASSED        [ 78%]
+tests/test_validator.py::test_date_parsing[2026/01/01-None] PASSED       [ 81%]
+tests/test_validator.py::test_date_parsing[invalid-None] PASSED          [ 83%]
+tests/test_validator.py::test_empty_sample_id PASSED                     [ 86%]
+tests/test_validator.py::test_missing_date_dependency PASSED             [ 89%]
+tests/test_validator.py::test_same_day_dates PASSED                      [ 91%]
+tests/test_validator.py::test_whitespace_handling PASSED                 [ 94%]
+tests/test_validator.py::test_case_sensitive_values PASSED               [ 97%]
+tests/test_validator.py::test_missing_column PASSED                      [100%]
+
+============================= 37 passed in 2.31s ==============================

@@ -74,8 +74,8 @@ and fictional SOP criteria.
 
 - tests/test_validator.py
 - tests/expected_findings.csv
-- outputs/validation_findings.csv
-- outputs/validation_test_results.txt
+- Historical runtime findings CSV (available in pre-audit Git history)
+- [Archived Phase 3 test log](evidence/phase3.txt)
 
 ## 7. Limitations
 
@@ -84,8 +84,8 @@ and fictional SOP criteria.
 - Test results apply only to the defined test scenarios.
 - Persistent validation metadata and comprehensive
   configuration schema validation remain future improvements.
-- LLM performance has not yet been evaluated.
-- Human review workflow has not yet been implemented.
+- At Phase 3, LLM performance had not yet been evaluated.
+- At Phase 3, human review had not yet been implemented.
 - This report does not establish clinical validation
   or regulatory compliance.
 
@@ -99,3 +99,14 @@ validation rules were represented in the test results.
 
 The engine is suitable for progression to the next
 proof-of-concept development phase: LLM-assisted review.
+
+## 9. Subsequent system regression evidence (2026-11-28–29 KST)
+
+| Stage | Cases passed | Duration | Evidence |
+|---|---:|---:|---|
+| FIX-003 | 34/34 | 1.86 s | [log](evidence/fix003.txt) |
+| UI fixes | 37/37 | 2.31 s | [log](evidence/ui_fixes.txt) |
+| Patch A | 57/57 | 2.49 s | [log](evidence/patch_a.txt) |
+| Patch B | 71/71 | 2.59 s | [log](evidence/patch_b.txt) |
+
+Latest confirmed user run: commit `6612948`, 21 deterministic, 26 LLM and 24 review-manager cases (parameterized cases included). Baseline dataset: 25 rows, 20 deterministic findings (13 DQ, 7 SA), 8 mock flags after Patch A (previously 7). Mock counts are not clinical performance metrics. Negative response fixtures and same-process threaded audit writes are tested; real Live API, multi-process concurrency and UI automation are not established. See [UAT](uat_report.md) and [independent review](independent_qa_review.md). Patch C requires a fresh local regression and dependency verification.

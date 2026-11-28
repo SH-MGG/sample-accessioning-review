@@ -24,7 +24,7 @@
 | patient_id | Text | Yes |
 | date_of_birth | YYYY-MM-DD | Yes |
 | sex | M / F / Unknown | Yes |
-| sample_type | EDTA Whole EDTA Whole EDTA Whole Blood / Buccal swab / DBS / Others | Yes |
+| sample_type | EDTA Whole Blood / Buccal swab / DBS / Others | Yes |
 | sample_type_other | Free text | Conditional |
 | test_type | WES / WGS / Sanger | Yes |
 | collection_date | YYYY-MM-DD | Yes |
@@ -42,7 +42,7 @@
 - quantity_status is determined by the accessioning operator according to the sample-specific SOP.
 - Actual sample volume and measurement units are outside the scope of this MVP.
 - CSV input is the primary input method.
-- Dropdown-based manual input may be implemented in the Streamlit interface.
+- Dropdown-based manual input is available in the Streamlit interface.
 
 ## 3. Rule ID Scheme
 
@@ -66,7 +66,7 @@ Rule IDs must remain stable once established to maintain traceability between re
 | DQ-005 | Invalid Collection and Receipt Date Order | collection_date, received_date | received_date is earlier than collection_date | true |
 | DQ-006 | Future Date | date_of_birth, collection_date, received_date | Date is later than the validation reference date | true |
 | DQ-007 | Undefined Sex Value | sex | Value is not M, F, or Unknown | true |
-| DQ-008 | Undefined Sample Type | sample_type | Value is not EDTA Whole EDTA Whole EDTA Whole Blood, Buccal swab, DBS, or Others | true |
+| DQ-008 | Undefined Sample Type | sample_type | Value is not EDTA Whole Blood, Buccal swab, DBS, or Others | true |
 | DQ-009 | Undefined Test Type | test_type | Value is not WES, WGS, or Sanger | true |
 | DQ-010 | Undefined Status Value | quantity_status, sample_condition | Value is not in the corresponding allowed value list | true |
 | DQ-011 | Missing Other Sample Type | sample_type, sample_type_other | sample_type is Others and sample_type_other is empty | true |
@@ -149,7 +149,7 @@ This approach prevents cascading findings caused by a single invalid input while
 
 - The default reference date is the date on which validation is performed.
 - A fixed reference date may be supplied during testing.
-- The reference date must be recorded with the validation results to support reproducibility.
+- The reference date is captured in the review context and new decision audit records. Standalone runtime findings CSVs are transient and are not complete validation records.
 
 ## 7. Output Format
 
@@ -188,7 +188,7 @@ A sample with no findings produces no finding rows. The absence of findings does
 
 The fictional SOP criteria must be maintained separately from the validation logic to support maintainability and controlled changes.
 
-The SOP references for sample acceptability rules will be established in Task 2-2.
+Sample acceptability rules refer to SOP-ACC-001.
 
 ## 9. LLM Integration Boundary
 
@@ -229,3 +229,7 @@ The SOP references for sample acceptability rules will be established in Task 2-
 - Duplicate detection is limited to the current input dataset.
 - Non-standard sample types require additional human review.
 - Final sample acceptance or rejection requires human authorization.
+
+## 12. Review identity and AI boundary
+
+Dataset ID hashes parsed column names and values with row order preserved and column order normalized. Identical content shares identity; a new submission event is not represented. Review Context ID additionally binds the selected row, actual findings, reference date, mode, model, configuration and prompt hashes. Only the latest matching decision applies. Legacy records remain in history. The LLM payload excludes identifiers and dates; free text is untrusted and may still contain identifiers, so synthetic data only. Invalid model responses fail closed.
