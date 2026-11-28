@@ -275,7 +275,9 @@ def review_samples_batch(samples_df, findings_df=None, mode=None):
             "llm_model": review["llm_model"],
         })
 
-    return pd.DataFrame(results)
+    frame = pd.DataFrame(results)
+    frame.attrs["prompt_template"] = template
+    return frame
 
 
 def main():

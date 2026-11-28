@@ -13,6 +13,8 @@ from src.llm_reviewer import review_samples_batch
 from src.review_manager import (
     DECISION_OPTIONS,
     apply_human_decisions,
+    build_review_context,
+    csv_export_bytes,
     get_dataset_id,
     build_integrated_review_table,
     load_decision_history,
@@ -142,6 +144,7 @@ def clear_results():
     st.session_state.det_findings_df = None
     st.session_state.llm_findings_df = None
     st.session_state.completed_run = None
+    st.session_state.review_context = None
 
 
 def set_samples(samples_df):
@@ -168,6 +171,9 @@ def run_full_pipeline(samples_df, ref_date, llm_mode):
     st.session_state.det_findings_df = det_df
     st.session_state.llm_findings_df = llm_df
     st.session_state.last_run_mode = llm_mode
+    st.session_state.review_context = build_review_context(
+        dataset_id, config, ref_date.isoformat(), llm_mode,
+        llm_df["llm_model"].iloc[0], llm_df.attrs["prompt_template"])
     st.session_state.completed_run = (dataset_id, ref_date.isoformat(), llm_mode)
 
 
@@ -235,7 +241,7 @@ with st.sidebar:
     )
     selected_mode = "mock" if mode_display.startswith("mock") else "live"
 
-    reviewer_name = st.text_input("Reviewer Name", value="QA_Reviewer_01")
+    reviewer_name = st.text_input("Reviewer Name", value="", placeholder="Enter reviewer name")
 
     if st.session_state.completed_run is not None:
         current_settings = (ref_date.isoformat(), selected_mode)
@@ -383,8 +389,18 @@ integrated_df = build_integrated_review_table(
     st.session_state.det_findings_df,
     st.session_state.llm_findings_df,
 )
-decisions_df = load_decision_history()
-integrated_df = apply_human_decisions(integrated_df, decisions_df, current_dataset_id)
+context = st.session_state.get("review_context")
+if not context:
+    st.warning("Run validation again to establish review context.")
+    st.stop()
+audit_available = True
+try:
+    decisions_df = load_decision_history()
+except Exception:
+    audit_available = False
+    decisions_df = pd.DataFrame()
+    st.error("Audit history could not be read. Decision saving is disabled; preserve the original file for recovery.")
+integrated_df = apply_human_decisions(integrated_df, decisions_df, current_dataset_id, context)
 
 
 # --- Top KPI Metrics ---
@@ -402,7 +418,7 @@ col3.metric(
     delta=f"Mode: {st.session_state.last_run_mode.upper()}",
 )
 completed_count = (integrated_df["human_decision"] != "Pending Review").sum()
-col4.metric("Human Decisions Recorded", f"{completed_count} / {len(integrated_df)}")
+col4.metric("Human Decisions Recorded", f"{completed_count} / {len(integrated_df)}" if audit_available else "Unavailable")
 
 if st.session_state.last_run_mode == "mock":
     st.info("MOCK MODE — Local simulation only. No live LLM response or model performance is demonstrated.")
@@ -502,7 +518,11 @@ with tab_review:
                 )
 
             st.subheader("3️⃣ Human-in-the-Loop Final Decision")
-            with st.form(key=f"decision_form_{current_dataset_id}_{row_num}"):
+            if target_row["prior_decision_requires_review"]:
+                st.warning("Prior decision retained in audit history; review context changed or is missing. Re-review required.")
+            if target_row["needs_attention"]:
+                st.caption("Reviewer rationale is required for flagged samples.")
+            with st.form(key=f"decision_form_{target_row['review_context_id']}"):
                 current_dec = target_row["human_decision"]
                 default_idx = (
                     DECISION_OPTIONS.index(current_dec)
@@ -519,7 +539,7 @@ with tab_review:
                     "Reviewer Rationale / Confirmation Notes",
                     placeholder="Enter SOP justification, supervisor confirmation, or query details...",
                 )
-                submitted = st.form_submit_button("💾 Save Decision to Audit Trail", type="primary")
+                submitted = st.form_submit_button("💾 Save Decision to Audit Trail", type="primary", disabled=not audit_available)
 
                 if submitted:
                     try:
@@ -530,9 +550,9 @@ with tab_review:
                             reviewer_name=reviewer_name,
                             final_decision=decision_choice,
                             reviewer_notes=notes_input,
-                            deterministic_rule_ids=target_row["det_rule_ids"],
-                            llm_issue_categories=target_row["llm_issue_category"],
-                            llm_mode=st.session_state.last_run_mode,
+                            context=context,
+                            integrated_df=integrated_df,
+                            samples_df=st.session_state.samples_df,
                         )
                         st.session_state.decision_saved_notice = f"Decision '{decision_choice}' recorded for Row {row_num}!"
                         st.rerun()
@@ -574,23 +594,26 @@ with tab_overview:
         use_container_width=True,
     )
 
-    csv_export = display_df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+    csv_export = csv_export_bytes(display_df)
     st.download_button(
         "⬇️ Download Integrated Report (CSV)",
         data=csv_export,
         file_name="integrated_accessioning_review.csv",
         mime="text/csv",
+        disabled=not audit_available,
     )
 
 # === TAB 3: Audit Trail ===
 with tab_audit:
     st.subheader("Human Review Decision Log (Audit Trail)")
-    st.caption("History includes all datasets. Legacy entries without a dataset ID are retained but never applied to a current sample.")
-    if decisions_df.empty:
+    st.caption("History includes all datasets. Legacy entries without a matching dataset and review context are retained but never applied to a current sample.")
+    if not audit_available:
+        st.warning("Audit history unavailable. No records have been overwritten.")
+    elif decisions_df.empty:
         st.info("No human decisions have been recorded yet. Use Tab 1 to review and approve/reject samples.")
     else:
         st.dataframe(decisions_df, hide_index=True, use_container_width=True)
-        audit_export = decisions_df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+        audit_export = csv_export_bytes(decisions_df)
         st.download_button(
             "⬇️ Download Audit Trail (CSV)",
             data=audit_export,
