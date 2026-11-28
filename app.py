@@ -12,6 +12,8 @@ from dotenv import load_dotenv
 from src.llm_reviewer import review_samples_batch
 from src.review_manager import (
     DECISION_OPTIONS,
+    apply_human_decisions,
+    get_dataset_id,
     build_integrated_review_table,
     load_decision_history,
     save_human_decision,
@@ -81,7 +83,7 @@ def get_known_customer_ids():
         base_df = load_samples(DEFAULT_DATA_PATH)
         if "customer_id" in base_df.columns:
             ids.update(v.strip() for v in base_df["customer_id"] if v and v.strip())
-    if "samples_df" in st.session_state and "customer_id" in st.session_state.samples_df.columns:
+    if st.session_state.get("samples_df") is not None and "customer_id" in st.session_state.samples_df.columns:
         ids.update(
             v.strip() for v in st.session_state.samples_df["customer_id"] if v and v.strip()
         )
@@ -119,6 +121,10 @@ def highlight_flagged_rows(row):
 def init_session_state():
     if "samples_df" not in st.session_state:
         st.session_state.samples_df = load_samples(DEFAULT_DATA_PATH)
+    if "completed_run" not in st.session_state:
+        st.session_state.completed_run = None
+    if "initial_run" not in st.session_state:
+        st.session_state.initial_run = True
     if "det_findings_df" not in st.session_state:
         st.session_state.det_findings_df = None
     if "llm_findings_df" not in st.session_state:
@@ -131,7 +137,24 @@ def init_session_state():
         st.session_state.manual_customer_id = "C001"
 
 
+def clear_results():
+    st.session_state.det_findings_df = None
+    st.session_state.llm_findings_df = None
+    st.session_state.completed_run = None
+
+
+def set_samples(samples_df):
+    old = st.session_state.samples_df
+    if samples_df is None or old is None or get_dataset_id(old) != get_dataset_id(samples_df):
+        clear_results()
+    st.session_state.samples_df = samples_df
+
+
 def run_full_pipeline(samples_df, ref_date, llm_mode):
+    clear_results()
+    if samples_df is None or samples_df.empty:
+        raise ValueError("Provide at least one sample before running review.")
+    dataset_id = get_dataset_id(samples_df)
     config = load_config()
     det_df = validate_samples(samples_df, config, reference_date=ref_date)
     llm_df = review_samples_batch(samples_df, findings_df=det_df, mode=llm_mode)
@@ -144,6 +167,7 @@ def run_full_pipeline(samples_df, ref_date, llm_mode):
     st.session_state.det_findings_df = det_df
     st.session_state.llm_findings_df = llm_df
     st.session_state.last_run_mode = llm_mode
+    st.session_state.completed_run = (dataset_id, ref_date.isoformat(), llm_mode)
 
 
 init_session_state()
@@ -162,11 +186,14 @@ with st.sidebar:
         ],
     )
 
+    if st.session_state.data_mode != data_source:
+        set_samples(None)
+        st.session_state.data_mode = data_source
+        st.session_state.initial_run = False
+
     if data_source == "Default Synthetic Dataset (25 samples)":
-        if st.session_state.data_mode != data_source:
-            st.session_state.samples_df = load_samples(DEFAULT_DATA_PATH)
-            st.session_state.data_mode = data_source
-            st.session_state.det_findings_df = None
+        if st.session_state.samples_df is None:
+            set_samples(load_samples(DEFAULT_DATA_PATH))
 
     elif data_source == "Upload Custom CSV":
         st.session_state.data_mode = data_source
@@ -180,9 +207,15 @@ with st.sidebar:
         )
         uploaded_file = st.file_uploader("Upload filled accessioning CSV", type=["csv"])
         if uploaded_file is not None:
-            st.session_state.samples_df = pd.read_csv(
-                uploaded_file, dtype=str, keep_default_na=False, encoding="utf-8-sig"
-            )
+            try:
+                set_samples(pd.read_csv(
+                    uploaded_file, dtype=str, keep_default_na=False, encoding="utf-8-sig"
+                ))
+            except Exception as exc:
+                set_samples(None)
+                st.error(f"CSV loading failed: {exc}")
+        else:
+            set_samples(None)
 
     elif data_source == "Manual Single Sample Entry":
         st.session_state.data_mode = data_source
@@ -203,8 +236,13 @@ with st.sidebar:
 
     reviewer_name = st.text_input("Reviewer Name", value="QA_Reviewer_01")
 
+    if st.session_state.completed_run is not None:
+        current_settings = (ref_date.isoformat(), selected_mode)
+        if st.session_state.completed_run[1:] != current_settings:
+            clear_results()
+
     if data_source != "Manual Single Sample Entry":
-        if st.button("🚀 Run Validation & AI Review", type="primary", use_container_width=True):
+        if st.button("🚀 Run Validation & AI Review", type="primary", use_container_width=True, disabled=st.session_state.samples_df is None):
             try:
                 with st.spinner(f"Running deterministic rules & LLM ({selected_mode} mode)..."):
                     run_full_pipeline(st.session_state.samples_df, ref_date, selected_mode)
@@ -306,20 +344,34 @@ if data_source == "Manual Single Sample Entry":
                 single_record = pd.DataFrame([
                     {col: record_map.get(col, "") for col in expected_cols}
                 ])
-                st.session_state.samples_df = single_record[expected_cols]
+                set_samples(single_record[expected_cols])
                 try:
                     run_full_pipeline(st.session_state.samples_df, ref_date, selected_mode)
                     st.success(f"Sample '{in_sample_id}' validated and reviewed!")
                 except Exception as exc:
                     st.error(f"Validation error: {exc}")
 
-# Auto-run once on initial load so dashboard is immediately populated
-if st.session_state.det_findings_df is None:
-    run_full_pipeline(
-        st.session_state.samples_df,
-        ref_date,
-        st.session_state.last_run_mode,
-    )
+# Auto-run the default synthetic dataset only on first load.
+if st.session_state.initial_run:
+    st.session_state.initial_run = False
+    if st.session_state.det_findings_df is None and data_source == "Default Synthetic Dataset (25 samples)":
+        try:
+            run_full_pipeline(st.session_state.samples_df, ref_date, selected_mode)
+        except Exception as exc:
+            st.error(f"Execution failed: {exc}")
+
+if st.session_state.samples_df is None or st.session_state.completed_run is None:
+    st.info("No current review results. Provide sample data and run validation before recording decisions.")
+    st.stop()
+
+current_dataset_id = get_dataset_id(st.session_state.samples_df)
+if st.session_state.completed_run != (current_dataset_id, ref_date.isoformat(), selected_mode):
+    clear_results()
+    st.warning("Inputs have changed. Run validation again before recording decisions.")
+    st.stop()
+
+if data_source == "Manual Single Sample Entry":
+    st.caption("Results below refer to the last submitted single-sample form.")
 
 integrated_df = build_integrated_review_table(
     st.session_state.samples_df,
@@ -327,18 +379,8 @@ integrated_df = build_integrated_review_table(
     st.session_state.llm_findings_df,
 )
 decisions_df = load_decision_history()
+integrated_df = apply_human_decisions(integrated_df, decisions_df, current_dataset_id)
 
-# Map latest human decision per row_number + sample_id
-latest_decisions = {}
-if not decisions_df.empty:
-    for _, d_row in decisions_df.iterrows():
-        key = f"{d_row['row_number']}::{d_row['sample_id']}"
-        latest_decisions[key] = d_row["final_decision"]
-
-integrated_df["human_decision"] = integrated_df.apply(
-    lambda r: latest_decisions.get(f"{r['row_number']}::{r['sample_id']}", "Pending Review"),
-    axis=1,
-)
 
 # --- Top KPI Metrics ---
 col1, col2, col3, col4 = st.columns(4)
@@ -434,7 +476,7 @@ with tab_review:
                 )
 
             st.subheader("3️⃣ Human-in-the-Loop Final Decision")
-            with st.form(key=f"decision_form_{row_num}_{target_row['sample_id']}"):
+            with st.form(key=f"decision_form_{current_dataset_id}_{row_num}"):
                 current_dec = target_row["human_decision"]
                 default_idx = (
                     DECISION_OPTIONS.index(current_dec)
@@ -455,6 +497,7 @@ with tab_review:
                 if submitted:
                     try:
                         save_human_decision(
+                            dataset_id=current_dataset_id,
                             row_number=row_num,
                             sample_id=target_row["sample_id"],
                             reviewer_name=reviewer_name,
@@ -504,6 +547,7 @@ with tab_overview:
 # === TAB 3: Audit Trail ===
 with tab_audit:
     st.subheader("Human Review Decision Log (Audit Trail)")
+    st.caption("History includes all datasets. Legacy entries without a dataset ID are retained but never applied to a current sample.")
     if decisions_df.empty:
         st.info("No human decisions have been recorded yet. Use Tab 1 to review and approve/reject samples.")
     else:

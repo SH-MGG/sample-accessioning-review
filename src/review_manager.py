@@ -1,5 +1,7 @@
 """Human-in-the-loop review aggregation and audit trail persistence."""
 
+import hashlib
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -17,6 +19,7 @@ DECISION_OPTIONS = [
 
 DECISION_COLUMNS = [
     "decision_id",
+    "dataset_id",
     "timestamp",
     "row_number",
     "sample_id",
@@ -27,6 +30,35 @@ DECISION_COLUMNS = [
     "llm_issue_categories",
     "llm_mode",
 ]
+
+
+def get_dataset_id(samples_df):
+    """Hash exact parsed field values and row order, independent of column order."""
+    columns = sorted(samples_df.columns.tolist())
+    if len(columns) != len(set(columns)):
+        raise ValueError("Duplicate column names are not supported.")
+    values = samples_df[columns].fillna("").astype(str).values.tolist()
+    payload = json.dumps(["dataset-v1", columns, values], ensure_ascii=False,
+                         separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def apply_human_decisions(integrated_df, decisions_df, dataset_id):
+    """Attach only decisions belonging to the exact dataset; retain legacy logs separately."""
+    if not dataset_id:
+        raise ValueError("Dataset ID is required.")
+    latest = {}
+    if not decisions_df.empty and "dataset_id" in decisions_df.columns:
+        matching = decisions_df[decisions_df["dataset_id"] == dataset_id]
+        for _, record in matching.iterrows():
+            latest[(str(record["row_number"]), str(record["sample_id"]))] = record["final_decision"]
+    result = integrated_df.copy()
+    result["dataset_id"] = dataset_id
+    result["human_decision"] = [
+        latest.get((str(row), str(sample)), "Pending Review")
+        for row, sample in zip(result["row_number"], result["sample_id"])
+    ]
+    return result
 
 
 def build_integrated_review_table(samples_df, det_findings_df, llm_findings_df):
@@ -116,8 +148,13 @@ def save_human_decision(
     llm_issue_categories="No Additional Concern",
     llm_mode="mock",
     decisions_path=DECISIONS_PATH,
+    *,
+    dataset_id,
 ):
     """Append a new human review decision record to the audit trail CSV."""
+    if not isinstance(dataset_id, str) or len(dataset_id) != 64 or any(c not in "0123456789abcdef" for c in dataset_id):
+        raise ValueError("A valid dataset ID is required for audit trail.")
+
     if final_decision not in DECISION_OPTIONS:
         raise ValueError(f"Invalid decision: {final_decision}")
 
@@ -133,6 +170,7 @@ def save_human_decision(
 
     new_record = pd.DataFrame([{
         "decision_id": next_id,
+        "dataset_id": dataset_id,
         "timestamp": timestamp,
         "row_number": str(row_number),
         "sample_id": str(sample_id),
