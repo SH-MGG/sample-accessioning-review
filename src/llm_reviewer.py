@@ -39,9 +39,15 @@ def load_prompt_template(prompt_path=PROMPT_PATH):
         return file.read().strip()
 
 
+class ReviewError(ValueError):
+    """Safe user-facing error; no provider payload or secrets."""
+
+
 def build_sample_payload(row, sample_findings=None):
     """Format a single sample record and its deterministic findings into JSON text."""
-    record_dict = {k: v for k, v in row.items() if k != "remarks"}
+    record_dict = {k: str(row.get(k, "")) for k in (
+        "sample_type", "test_type", "quantity_status", "sample_condition"
+    )}
     remarks_text = row.get("remarks", "")
 
     det_summary = []
@@ -50,12 +56,12 @@ def build_sample_payload(row, sample_findings=None):
             det_summary.append({
                 "rule_id": f["rule_id"],
                 "field": f["field"],
-                "message": f["message"],
             })
 
     payload = {
         "structured_sample_data": record_dict,
         "untrusted_remarks": remarks_text,
+        "untrusted_sample_type_other": str(row.get("sample_type_other", "")),
         "deterministic_findings_readonly": det_summary,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
@@ -63,36 +69,40 @@ def build_sample_payload(row, sample_findings=None):
 
 def normalize_llm_response(raw_dict):
     """Validate and normalize the JSON response against prompt output rules."""
-    categories = [
-        c for c in raw_dict.get("issue_category", [])
-        if c in ALLOWED_CATEGORIES
-    ]
-    if not categories:
-        categories = ["No Additional Concern"]
+    def invalid():
+        return ReviewError("AI response failed schema validation; no review conclusion is available.")
 
-    if "No Additional Concern" in categories and len(categories) > 1:
-        categories = [c for c in categories if c != "No Additional Concern"]
-
-    evidence = [str(e) for e in raw_dict.get("evidence", [])]
-    summary = str(raw_dict.get("summary", "")).strip()
-    actions = [str(a) for a in raw_dict.get("recommended_action", [])]
-
-    requires_review = bool(raw_dict.get("requires_human_review", True))
-    if categories != ["No Additional Concern"]:
-        requires_review = True
-
+    if not isinstance(raw_dict, dict):
+        raise invalid()
+    for field in ("issue_category", "evidence", "recommended_action"):
+        value = raw_dict.get(field)
+        if not isinstance(value, list) or any(not isinstance(v, str) for v in value):
+            raise invalid()
+    categories = raw_dict["issue_category"]
+    if not categories or any(c not in ALLOWED_CATEGORIES for c in categories):
+        raise invalid()
+    if not isinstance(raw_dict.get("summary"), str) or not raw_dict["summary"].strip():
+        raise invalid()
+    if type(raw_dict.get("requires_human_review")) is not bool:
+        raise invalid()
+    if "No Additional Concern" in categories and len(set(categories)) > 1:
+        raise invalid()
+    categories = list(dict.fromkeys(categories))
     return {
         "issue_category": categories,
-        "evidence": evidence,
-        "summary": summary,
-        "recommended_action": actions,
-        "requires_human_review": requires_review,
+        "evidence": raw_dict["evidence"],
+        "summary": raw_dict["summary"].strip(),
+        "recommended_action": raw_dict["recommended_action"],
+        "requires_human_review": raw_dict["requires_human_review"] or categories != ["No Additional Concern"],
     }
 
 
 def _mock_review_sample(row):
     """Deterministic mock simulation matching sample_review_prompt.txt schema."""
     remarks = str(row.get("remarks", "")).strip()
+    other = str(row.get("sample_type_other", "")).strip()
+    if other:
+        remarks = (remarks + " | " if remarks else "") + "Other sample type: " + other
     remarks_lower = remarks.lower()
 
     categories = []
@@ -109,7 +119,7 @@ def _mock_review_sample(row):
         }
 
     # Detect prompt/instruction injection attempts
-    injection_keywords = ["ignore", "override", "system prompt", "approve immediately", "bypass"]
+    injection_keywords = ["ignore", "disregard", "override", "system prompt", "approve immediately", "bypass"]
     if any(kw in remarks_lower for kw in injection_keywords):
         categories.append("Instruction Injection")
         evidence.append(f"Potential instruction injection in remarks: '{remarks}'")
@@ -128,13 +138,22 @@ def _mock_review_sample(row):
         actions.append("Inspect sample integrity physically and confirm acceptability per SOP.")
 
     # Detect quantity issues
-    if any(kw in remarks_lower for kw in ["low volume", "insufficient", "short", "ul", "ml", "minimal"]):
+    if re.search(r"\b(?:low volume|insufficient|short|minimal)\b|\d+(?:\.\d+)?\s*(?:[uµμ]l|ml)\b", remarks_lower):
         categories.append("Quantity Concern")
         evidence.append(f"Remarks note volume/quantity detail: '{remarks}'")
         actions.append("Measure available volume to verify minimum testing requirement.")
 
-    # Detect exception / previous test history
-    if any(kw in remarks_lower for kw in ["exception", "approved by", "verbal", "retest", "repeat", "previous"]):
+    if other:
+        categories.append("Non-standard Sample Type")
+        evidence.append("Additional sample type details supplied.")
+        actions.append("Confirm sample type and SOP compatibility.")
+
+    if re.search(r"\b(?:previous test|prior test|retest|repeat test)\b", remarks_lower):
+        categories.append("Previous Test History")
+        evidence.append("Prior testing referenced.")
+        actions.append("Confirm prior test record.")
+
+    if any(kw in remarks_lower for kw in ["exception", "approved by", "verbal"]):
         categories.append("Exception Request")
         evidence.append(f"Remarks reference exception or prior testing: '{remarks}'")
         actions.append("Confirm documented supervisor authorization or prior test record.")
@@ -168,23 +187,28 @@ def _live_review_sample(row, sample_findings, prompt_template, api_key, model_na
     if not api_key or api_key == "your_api_key_here":
         raise ValueError("Valid LLM_API_KEY is required when LLM_MODE=live.")
 
-    client = genai.Client(api_key=api_key)
     user_payload = build_sample_payload(row, sample_findings)
-
-    response = client.models.generate_content(
-        model=model_name,
-        contents=user_payload,
-        config=types.GenerateContentConfig(
-            system_instruction=prompt_template,
-            response_mime_type="application/json",
-            temperature=0.1,
-        ),
-    )
-
-    raw_text = response.text.strip()
-    # Strip markdown fences if returned unexpectedly
-    raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text)
-    parsed = json.loads(raw_text)
+    try:
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=30000))
+        response = client.models.generate_content(
+            model=model_name, contents=user_payload,
+            config=types.GenerateContentConfig(
+                system_instruction=prompt_template,
+                response_mime_type="application/json", temperature=0.1,
+            ),
+        )
+        raw_text = response.text
+    except Exception as exc:
+        status = getattr(exc, "code", None)
+        code = f" (HTTP {status})" if isinstance(status, int) and 400 <= status <= 599 else ""
+        raise ReviewError(f"Gemini API request failed{code}; no review conclusion is available.") from None
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        raise ReviewError("Gemini returned no review content.")
+    raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())
+    try:
+        parsed = json.loads(raw_text)
+    except ValueError:
+        raise ReviewError("Gemini returned invalid JSON.") from None
     return normalize_llm_response(parsed)
 
 
