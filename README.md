@@ -2,7 +2,7 @@
 
 A synthetic-data proof of concept for molecular diagnostic sample accessioning, combining deterministic Python checks with advisory AI review and explicit human decisions.
 
-**Status:** Mock workflow demonstrated; 71/71 automated cases passed at Patch B (`6612948`). Initial manual UAT: 7 PASS, 1 BLOCKED. Successful Gemini Live response has not been verified. Patch C final local regression pending.
+**Status:** Mock workflow demonstrated; 71/71 automated cases passed at Patch B (`6612948`). Initial manual UAT: 7 PASS, 1 BLOCKED. Successful Gemini Live response has not been verified. Patch C final local regression: 71/71 PASS (Windows, Python 3.12.3).
 
 ## Why this project
 
@@ -30,6 +30,34 @@ flowchart TD
 - Dataset and review-context fingerprints prevent inappropriate reuse of prior decisions; old records retained.
 - Local atomic audit writes, reviewer input and rationale for flagged samples, formula-neutralized downloads.
 
+## Application screenshots
+
+All screenshots show synthetic data and the local Mock simulator, not live Gemini output or evidence of LLM accuracy. The captured reference date is 2026-11-29. Decision counts reflect the local review history at the time of capture.
+
+### 1. Dashboard and sample review
+
+The dashboard summarizes 25 synthetic samples, 20 deterministic findings and 8 mock review flags. Reviewers can inspect structured data and record an explicit final decision.
+
+[![Dashboard and sample review](docs/images/01_dashboard.png)](docs/images/01_dashboard.png)
+
+### 2. Flagged sample and human review
+
+Sample S0024 triggers three sample-acceptability rules. Mock review highlights a non-standard sample type and an exception request. A prior decision is retained in history but requires re-review when its review context changes or is missing. Flagged samples require reviewer rationale.
+
+[![Flagged sample review](docs/images/04_flagged_sample_review.png)](docs/images/04_flagged_sample_review.png)
+
+### 3. Integrated findings
+
+The combined table presents deterministic rule IDs, mock review categories and human decisions. Flagged records are highlighted and the results can be exported as CSV.
+
+[![Integrated findings table](docs/images/02_integrated_findings.png)](docs/images/02_integrated_findings.png)
+
+### 4. Decision audit trail
+
+Historical and newer decisions remain visible, with dataset identifiers where available. Legacy entries without a matching review context are not automatically applied to the current review.
+
+[![Decision audit trail](docs/images/03_audit_trail.png)](docs/images/03_audit_trail.png)
+
 ## Quick start (Windows PowerShell)
 
 ```powershell
@@ -42,7 +70,7 @@ python -m streamlit run app.py
 
 Use the default synthetic dataset and Mock mode; no key required. Set the reference date to **2026-11-28** for the historical baseline (25 records, 20 Python findings, 8 mock flags). Default reference date is the current date. For optional Live mode, copy `.env.example` to `.env`, enter a private Gemini API key, confirm model access, and select Live manually. Never submit actual patient data. Live provider returned 503 in testing; the suggested model name is not a guarantee of availability. No silent mock fallback.
 
-The direct dependencies are listed in requirements.txt; exact Gemini SDK version and a clean installation remain to be verified. The historical environment snapshot is not a complete lockfile.
+The direct dependencies are listed in requirements.txt; the local Gemini SDK version was verified as 3.6.1 and `pip check` reported no broken requirements. A clean installation remains to be verified. The historical environment snapshot is not a complete lockfile.
 
 ## Verification and development evidence
 
