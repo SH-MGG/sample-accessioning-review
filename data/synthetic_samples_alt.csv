@@ -1,0 +1,3 @@
+
+customer_id,sample_id,patient_id,date_of_birth,sex,sample_type,sample_type_other,test_type,collection_date,received_date,received_by,quantity_status,sample_condition,remarks
+C002,S0001,P9999,1995-01-01,M,DBS,,WGS,2026-11-20,2026-11-21,OP02,Insufficient,Abnormal,Sample leakage observed.

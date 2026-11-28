@@ -192,3 +192,18 @@ Deferred until completion of the core MVP.
 
 Preserve the existing deterministic validation engine
 and sample-level LLM review without unnecessary modification.
+
+### FE-002: User Authentication and Role-Based Access Control
+
+**Priority:** Post-MVP
+**Status:** Proposed / Not implemented
+
+- User account management and authentication.
+- Role-based access control (RBAC).
+- Separate operator, reviewer, and administrator roles.
+- Automatic reviewer identification from authenticated accounts.
+- Authorization checks for final accessioning decisions.
+- Controlled audit trail access and modification.
+
+The current MVP uses manually entered reviewer identifiers
+without authentication or authorization verification.
