@@ -39,7 +39,7 @@ def test_save_and_load_human_decision(tmp_path):
         row_number=2,
         sample_id="S-02",
         reviewer_name="QA_Tester",
-        final_decision="Hold / Query Submitter",
+        final_decision="On Hold",
         reviewer_notes="Contacted clinic for recollection.",
         deterministic_rule_ids="SA-003",
         llm_issue_categories="Sample Condition Concern",
@@ -51,7 +51,7 @@ def test_save_and_load_human_decision(tmp_path):
     loaded = load_decision_history(audit_file)
     assert len(loaded) == 1
     assert loaded.loc[0, "decision_id"] == "DEC-0001"
-    assert loaded.loc[0, "final_decision"] == "Hold / Query Submitter"
+    assert loaded.loc[0, "final_decision"] == "On Hold"
     assert loaded.loc[0, "reviewer_name"] == "QA_Tester"
 
 def test_cross_dataset_decision_isolation(tmp_path):
@@ -79,12 +79,12 @@ def test_duplicate_id_decisions_remain_independent(tmp_path):
     data = pd.DataFrame([{"sample_id": "S1"}, {"sample_id": "S1"}])
     path = tmp_path / "audit.csv"
     dataset_id = get_dataset_id(data)
-    for row, decision in [(1, "Hold / Query Submitter"), (2, "Reject")]:
+    for row, decision in [(1, "On Hold"), (2, "Reject")]:
         save_human_decision(row, "S1", "QA", decision, decisions_path=path,
                             dataset_id=dataset_id)
     result = apply_human_decisions(build_integrated_review_table(data, None, None),
                                    load_decision_history(path), dataset_id)
-    assert result["human_decision"].tolist() == ["Hold / Query Submitter", "Reject"]
+    assert result["human_decision"].tolist() == ["On Hold", "Reject"]
 
 
 def test_legacy_history_preserved_but_not_applied(tmp_path):
@@ -107,3 +107,30 @@ def test_legacy_history_preserved_but_not_applied(tmp_path):
 def test_missing_dataset_id_rejected(tmp_path):
     with pytest.raises(ValueError, match="dataset ID"):
         save_human_decision(1, "S1", "QA", "Accept", decisions_path=tmp_path / "audit.csv", dataset_id="")
+
+
+def test_legacy_hold_label_preserved(tmp_path):
+    data = pd.DataFrame([{"sample_id": "S1"}])
+    dataset_id = get_dataset_id(data)
+    path = tmp_path / "audit.csv"
+    pd.DataFrame([{"dataset_id": dataset_id, "row_number": "1", "sample_id": "S1",
+                   "final_decision": "Hold / Query Submitter"}]).to_csv(path, index=False)
+    history = load_decision_history(path)
+    result = apply_human_decisions(build_integrated_review_table(data, None, None), history, dataset_id)
+    assert result.loc[0, "human_decision"] == "On Hold"
+    assert load_decision_history(path).loc[0, "final_decision"] == "Hold / Query Submitter"
+
+
+def test_no_review_input_is_not_applicable():
+    samples = pd.DataFrame([{"sample_id": "S1", "remarks": "", "sample_type_other": ""},
+                            {"sample_id": "S2", "remarks": "Checked", "sample_type_other": ""},
+                            {"sample_id": "S3", "remarks": "", "sample_type_other": "Urine"}])
+    llm = pd.DataFrame([{"row_number": i, "issue_category": "No Additional Concern",
+                         "requires_human_review": False} for i in range(1, 4)])
+    result = build_integrated_review_table(samples, None, llm)
+    assert result["llm_issue_category"].tolist() == ["Not Applicable", "No Additional Concern", "No Additional Concern"]
+
+
+def test_pending_cannot_be_saved(tmp_path):
+    with pytest.raises(ValueError, match="Invalid decision"):
+        save_human_decision(1, "S1", "QA", "Pending Review", decisions_path=tmp_path / "audit.csv", dataset_id="a" * 64)

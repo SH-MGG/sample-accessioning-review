@@ -113,6 +113,7 @@ def highlight_flagged_rows(row):
     if row.get("det_finding_count", 0) > 0 or row.get("llm_issue_category", "No Additional Concern") not in (
         "No Additional Concern",
         "Not Run",
+        "Not Applicable",
     ):
         return ["background-color: #FEE2E2; color: #991B1B; font-weight: 500;"] * len(row)
     return ["background-color: #FFFFFF; color: #0F172A;"] * len(row)
@@ -287,9 +288,19 @@ if data_source == "Manual Single Sample Entry":
             st.caption("💡 Similar existing Customer IDs (click to apply):")
             cand_cols = st.columns(len(similar_ids))
             for idx, cand in enumerate(similar_ids):
-                if cand_cols[idx].button(cand, key=f"cand_{cand}"):
-                    st.session_state.manual_customer_id = cand
-                    st.rerun()
+                cand_cols[idx].button(cand, key=f"cand_{cand}",
+                    on_click=lambda value=cand: st.session_state.update(manual_customer_id=value))
+
+        # Outside the form so conditional fields react immediately.
+        in_sample_type = st.selectbox("Sample Type *", options=sample_type_opts,
+                                      key="manual_sample_type")
+        if in_sample_type != "Others":
+            st.session_state.pop("manual_other_type", None)
+        in_sample_type_other = st.text_input(
+            "Sample Type Other (if 'Others')", key="manual_other_type",
+            placeholder="e.g., Saliva, CSF", disabled=in_sample_type != "Others")
+        if in_sample_type != "Others":
+            in_sample_type_other = ""
 
         with st.form("single_sample_form"):
             c1, c2, c3 = st.columns(3)
@@ -300,12 +311,6 @@ if data_source == "Manual Single Sample Entry":
                 in_dob = st.text_input("Date of Birth (YYYY-MM-DD) *", value="1988-05-14")
                 in_received_by = st.text_input("Received By (e.g., OP01)", value="OP01")
             with c2:
-                in_sample_type = st.selectbox("Sample Type *", options=sample_type_opts)
-                in_sample_type_other = st.text_input(
-                    "Sample Type Other (if 'Others')",
-                    value="",
-                    placeholder="e.g., Saliva, CSF",
-                )
                 in_test_type = st.selectbox("Test Type *", options=test_type_opts)
                 in_col_date = st.text_input("Collection Date (YYYY-MM-DD) *", value="2026-11-26")
                 in_rec_date = st.text_input("Received Date (YYYY-MM-DD) *", value="2026-11-28")
@@ -392,13 +397,15 @@ col2.metric(
     delta_color="inverse",
 )
 col3.metric(
-    "AI Remark Flags",
+    "Mock Review Flags" if st.session_state.last_run_mode == "mock" else "LLM Review Flags",
     int(integrated_df["llm_requires_review"].sum()),
     delta=f"Mode: {st.session_state.last_run_mode.upper()}",
 )
 completed_count = (integrated_df["human_decision"] != "Pending Review").sum()
 col4.metric("Human Decisions Recorded", f"{completed_count} / {len(integrated_df)}")
 
+if st.session_state.last_run_mode == "mock":
+    st.info("MOCK MODE — Local simulation only. No live LLM response or model performance is demonstrated.")
 st.divider()
 
 # --- Tabs ---
@@ -420,16 +427,28 @@ with tab_review:
     if selectable_df.empty:
         st.info("No samples match the current filter.")
     else:
-        options = [
-            f"Row {r['row_number']} | {r['sample_id'] or '(Missing ID)'} "
-            f"[{r['human_decision']}] "
-            f"{'🚨' if r['needs_attention'] else '✅'}"
-            for _, r in selectable_df.iterrows()
-        ]
-        selected_label = st.selectbox("Select Sample to Review", options)
-        selected_idx = options.index(selected_label)
-        target_row = selectable_df.iloc[selected_idx]
-        row_num = int(target_row["row_number"])
+        # Stable row identity: labels may change after a decision is saved.
+        rows = selectable_df.set_index("row_number")
+        options = [int(n) for n in rows.index]
+        selection_key = f"selected_row_{current_dataset_id}"
+        if st.session_state.get(selection_key) not in options:
+            st.session_state[selection_key] = options[0]
+
+        def row_label(n):
+            r = rows.loc[n]
+            marker = " | Findings" if r["needs_attention"] else ""
+            return f"Row {n} | {r['sample_id'] or '(Missing ID)'} [{r['human_decision']}]{marker}"
+
+        row_num = st.selectbox("Select Sample to Review", options,
+                               format_func=row_label, key=selection_key)
+        idx = options.index(row_num)
+        pending = [n for n in options if rows.loc[n, "human_decision"] == "Pending Review" and n != row_num]
+        next_pending = next((n for n in pending if n > row_num), pending[0] if pending else None)
+        notice = st.session_state.pop("decision_saved_notice", None)
+        if notice:
+            st.success(notice)
+        target_row = rows.loc[row_num]
+        # Preserve row_number for downstream access if needed.
         raw_sample = st.session_state.samples_df.iloc[row_num - 1]
 
         left_col, right_col = st.columns([1.1, 1.2])
@@ -457,9 +476,10 @@ with tab_review:
                         f"*Recommended:* {f['recommended_action']}"
                     )
 
-            st.subheader("2️⃣ AI Unstructured Remark Review")
+            st.subheader("2️⃣ Mock Remark Review" if st.session_state.last_run_mode == "mock"
+                         else "2️⃣ LLM Unstructured Remark Review")
             if not str(raw_sample.get("remarks", "")).strip():
-                st.info("No remarks text provided for this sample.")
+                st.caption("No remarks text provided for this sample.")
             else:
                 st.markdown(f"> **Raw Remarks:** `{raw_sample['remarks']}`")
 
@@ -469,10 +489,16 @@ with tab_review:
                     f"**Summary:** {target_row['llm_summary']}\n\n"
                     f"**Advisory Action:** {target_row['llm_recommended_action']}"
                 )
+            elif target_row["llm_issue_category"] == "Not Applicable":
+                st.markdown("**Not Applicable — No review input**")
+                st.caption("No remarks or additional sample details to review. This is not an approval.")
+            elif target_row["llm_issue_category"] == "Not Run":
+                st.warning("Review not performed. No AI conclusion is available.")
             else:
-                st.success(
+                st.info(
                     f"**Category:** {target_row['llm_issue_category']}\n\n"
-                    f"{target_row['llm_summary']}"
+                    f"{target_row['llm_summary']}\n\n"
+                    "This does not override deterministic findings or authorize acceptance."
                 )
 
             st.subheader("3️⃣ Human-in-the-Loop Final Decision")
@@ -486,7 +512,8 @@ with tab_review:
                 decision_choice = st.selectbox(
                     "Final Accessioning Decision",
                     options=DECISION_OPTIONS[1:],
-                    index=max(0, default_idx - 1),
+                    index=default_idx - 1 if default_idx > 0 else None,
+                    placeholder="Select a decision",
                 )
                 notes_input = st.text_area(
                     "Reviewer Rationale / Confirmation Notes",
@@ -507,10 +534,21 @@ with tab_review:
                             llm_issue_categories=target_row["llm_issue_category"],
                             llm_mode=st.session_state.last_run_mode,
                         )
-                        st.success(f"Decision '{decision_choice}' recorded for Row {row_num}!")
+                        st.session_state.decision_saved_notice = f"Decision '{decision_choice}' recorded for Row {row_num}!"
                         st.rerun()
                     except Exception as exc:
                         st.error(f"Could not save decision: {exc}")
+
+            # Navigation follows the final decision form, outside its submit scope.
+            prev_col, next_col, pending_col = st.columns(3)
+            def move_to(n):
+                st.session_state[selection_key] = n
+            prev_col.button("Previous Sample", disabled=idx == 0,
+                            on_click=move_to, args=(options[max(0, idx-1)],))
+            next_col.button("Next Sample", disabled=idx == len(options)-1,
+                            on_click=move_to, args=(options[min(len(options)-1, idx+1)],))
+            pending_col.button("Next Pending Sample", disabled=next_pending is None,
+                               on_click=move_to, args=(next_pending,))
 
 # === TAB 2: Integrated Overview ===
 with tab_overview:

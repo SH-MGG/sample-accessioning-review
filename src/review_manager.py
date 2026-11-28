@@ -14,7 +14,7 @@ DECISION_OPTIONS = [
     "Pending Review",
     "Accept",
     "Reject",
-    "Hold / Query Submitter",
+    "On Hold",
 ]
 
 DECISION_COLUMNS = [
@@ -51,7 +51,10 @@ def apply_human_decisions(integrated_df, decisions_df, dataset_id):
     if not decisions_df.empty and "dataset_id" in decisions_df.columns:
         matching = decisions_df[decisions_df["dataset_id"] == dataset_id]
         for _, record in matching.iterrows():
-            latest[(str(record["row_number"]), str(record["sample_id"]))] = record["final_decision"]
+            latest[(str(record["row_number"]), str(record["sample_id"]))] = (
+                "On Hold" if record["final_decision"] == "Hold / Query Submitter"
+                else record["final_decision"]
+            )
     result = integrated_df.copy()
     result["dataset_id"] = dataset_id
     result["human_decision"] = [
@@ -101,7 +104,13 @@ def build_integrated_review_table(samples_df, det_findings_df, llm_findings_df):
                 llm_flag = str(first_llm.get("requires_human_review", "False")).lower() == "true"
                 llm_mode = str(first_llm.get("llm_mode", "mock"))
 
-        needs_attention = (det_count > 0) or llm_flag
+        # No eligible free text is not equivalent to a successful LLM review.
+        has_review_input = bool(str(row.get("remarks", "")).strip() or
+                                str(row.get("sample_type_other", "")).strip())
+        if not has_review_input and llm_cat == "No Additional Concern" and not llm_flag:
+            llm_cat = "Not Applicable"
+            llm_summary = "No remarks or additional sample details to review."
+        needs_attention = (det_count > 0) or llm_flag or llm_cat == "Not Run" and has_review_input
 
         integrated_rows.append({
             "row_number": row_number,
@@ -155,7 +164,7 @@ def save_human_decision(
     if not isinstance(dataset_id, str) or len(dataset_id) != 64 or any(c not in "0123456789abcdef" for c in dataset_id):
         raise ValueError("A valid dataset ID is required for audit trail.")
 
-    if final_decision not in DECISION_OPTIONS:
+    if final_decision not in DECISION_OPTIONS[1:]:
         raise ValueError(f"Invalid decision: {final_decision}")
 
     if not str(reviewer_name).strip():
