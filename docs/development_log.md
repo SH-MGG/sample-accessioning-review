@@ -171,3 +171,14 @@ the actual validation results.
 Phase 4: Implement LLM-assisted review of unstructured
 sample remarks and non-standard sample information.
 
+
+## 2026-11-28 | Future Enhancement Proposal: FE-001
+
+- The user proposed customer-level quality trend analysis
+  based on practical laboratory accessioning experience.
+- Discussed recurring input errors and customer-specific
+  quality improvement notifications.
+- Defined separate responsibilities for deterministic
+  aggregation and LLM-assisted interpretation.
+- Recorded the proposal in PROJECT_STATUS.md.
+- Implementation deferred to prioritize core MVP completion.

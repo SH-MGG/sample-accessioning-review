@@ -2,8 +2,8 @@
 # Project Status
 
 **Last Updated:** 2026-11-28
-**Current Phase:** Phase 3 - Python Rule-based Validation
-**Current Task:** Implement Deterministic Validation Engine
+**Current Phase:** Phase 4 - LLM-assisted Review
+**Current Task:** Implement LLM Review Module
 
 ## 1. Project Objective
 
@@ -17,12 +17,12 @@ data integrity awareness, and traceability.
 ## 2. Progress
 
 - [x] Phase 1: Development environment and GitHub setup
-- [ ] Phase 2: SOP and data definition
+- [x] Phase 2: SOP and data definition
   - [x] Task 2-1: Rule specification draft
   - [x] Task 2-2: Fictional SOP configuration
   - [x] Task 2-3: Synthetic sample data
   - [x] Task 2-4: Test case definition
-- [ ] Phase 3: Python rule-based validation
+- [x] Phase 3: Python rule-based validation
 - [ ] Phase 4: LLM-assisted review
 - [ ] Phase 5: Human-in-the-loop and review history
 - [ ] Phase 6: Streamlit UI
@@ -39,6 +39,9 @@ data integrity awareness, and traceability.
 - config/validation_rules.yaml: Machine-readable validation configuration
 - data/synthetic_samples.csv: Synthetic input dataset
 - tests/expected_findings.csv: Predefined expected rule findings
+- src/validator.py: Deterministic validation engine
+- tests/test_validator.py: Automated validation tests
+- docs/validation_report.md: Executed validation results
 
 ## 4. Confirmed Design Decisions
 
@@ -57,16 +60,15 @@ data integrity awareness, and traceability.
 
 ## 5. Next Task
 
-Phase 3: Implement the deterministic Python validation engine.
+Phase 4: Implement LLM-assisted review.
 
 Required work:
-- Load and validate YAML configuration.
-- Load CSV input without modifying the original data.
-- Implement all 16 DQ and SA rules.
-- Implement rule dependencies and execution order.
-- Generate structured validation findings.
-- Compare actual findings with predefined expected findings.
-- Add automated tests for boundary and exception cases.
+- Define the LLM prompt and structured output format.
+- Minimize information shared with the LLM.
+- Implement mock mode and actual API integration.
+- Prevent LLM modification of deterministic findings.
+- Handle invalid responses and API failures.
+- Evaluate unstructured remarks and prompt injection cases.
 
 ## 6. Pending Decisions
 
@@ -75,11 +77,13 @@ Required work:
 
 ## 7. Known Limitations
 
-- Configuration and CSV loading smoke tests passed.
-- Validation code has not yet been implemented.
-- Expected rule findings have not yet been verified.
-- Additional boundary and exception tests are required.
-- LLM evaluation has not yet been performed.
+- Deterministic validation tests: 21/21 passed.
+- All 16 defined rules are covered by test scenarios.
+- Complete code coverage has not been established.
+- Persistent validation metadata requires further work.
+- Comprehensive configuration validation is not implemented.
+- LLM review has not yet been implemented or evaluated.
+- Human review workflow and UI are not yet implemented.
 - All data and SOP criteria are fictional.
 - This project is a PoC, not a validated clinical system.
 
@@ -99,3 +103,92 @@ When continuing development:
 
 The user retains responsibility for domain-specific decisions,
 review, and final approval.
+
+
+## 9. Future Enhancements / Backlog
+
+### FE-001: Customer-level Quality Trend Analysis
+
+**Priority:** Post-MVP  
+**Status:** Proposed / Not implemented  
+**Proposed Date:** 2026-11-28  
+**Proposed by:** User
+
+#### Objective
+
+Extend the current sample-level review system to identify
+recurring data quality and sample acceptability issues
+across submissions from the same customer.
+
+#### Example Use Cases
+
+- Repeated collection and receipt date inconsistencies
+  within submissions from a specific customer.
+- Frequent missing or undefined input values.
+- Recurring insufficient sample quantity.
+- Repeated abnormal sample conditions.
+- Frequent submission of non-standard sample types.
+- Customer-specific quality improvement recommendations.
+
+#### Python Responsibilities
+
+- Group sample records by customer_id.
+- Calculate total sample counts by customer.
+- Calculate unique affected record counts.
+- Calculate finding counts by Rule ID.
+- Calculate affected record rates.
+- Identify recurring findings using predefined criteria.
+- Generate structured customer-level summaries.
+
+#### LLM Responsibilities
+
+- Interpret aggregated validation results.
+- Summarize recurring quality concerns.
+- Recommend appropriate follow-up actions.
+- Draft internal review notifications.
+- Suggest customer-specific process improvement opportunities.
+
+#### Example Notification
+
+Multiple submissions from customer C001 contain collection
+and receipt date inconsistencies (DQ-005).
+
+Please review the affected records and verify the customer's
+date entry and submission procedures.
+
+#### Data Privacy and Human Oversight
+
+- Use synthetic or appropriately pseudonymized customer IDs.
+- Do not transmit patient identifiers or dates of birth.
+- Do not transmit raw remarks by default.
+- Perform numerical aggregation in Python, not in the LLM.
+- Do not infer unsupported root causes.
+- All recommendations require human review.
+- Customer notifications must not be sent automatically.
+
+#### Proposed Files
+
+- src/customer_analysis.py
+- prompts/customer_review_prompt.txt
+- tests/test_customer_analysis.py
+- data/synthetic_customer_samples.csv
+
+#### Validation Considerations
+
+- Verify aggregation accuracy.
+- Prevent double-counting of records with multiple findings.
+- Verify customer-level denominators and error rates.
+- Test missing customer IDs.
+- Verify that LLM summaries preserve calculated statistics.
+- Use a separate synthetic dataset for trend demonstrations.
+
+The existing 25-record dataset intentionally contains errors
+for rule validation and must not be interpreted as representative
+customer quality performance.
+
+#### Implementation Decision
+
+Deferred until completion of the core MVP.
+
+Preserve the existing deterministic validation engine
+and sample-level LLM review without unnecessary modification.
