@@ -19,7 +19,7 @@ Read README, AI_GUIDELINES, rule specification, fictional SOP, development log, 
 
 Verify installed SDK version and dependencies, run final regression, confirm default reference date and UI, untrack runtime CSVs without deleting local copies, then commit. Live test remains optional to complete mock-mode portfolio, but must stay labeled BLOCKED until successful.
 
-## 9. Future Enhancements / Backlog
+## Future Enhancements / Backlog
 
 ### FE-001: Customer-level Quality Trend Analysis
 
