@@ -1,12 +1,21 @@
 # AI-Assisted Sample Accessioning Review System
 
-A synthetic-data proof of concept for molecular diagnostic sample accessioning, combining deterministic Python checks with advisory AI review and explicit human decisions.
+A synthetic-data proof of concept for molecular diagnostic
+sample accessioning, combining deterministic Python checks
+with advisory AI review and explicit human decisions.
 
 ## Project Portfolio
 
-[View Project Portfolio (PDF, Korean)](docs/AI_Enablement_Portfolio.pdf)
+[📄 View Project Portfolio (PDF, Korean)](docs/AI_Enablement_Portfolio.pdf)
 
-**Status:** Mock workflow demonstrated; 71/71 automated cases passed at Patch B (`6612948`). Initial manual UAT: 7 PASS, 1 BLOCKED. Successful Gemini Live response has not been verified. Patch C final local regression: 71/71 PASS (Windows, Python 3.12.3).
+## Project Status
+
+- **Automated Tests:** 71/71 PASS
+- **User Acceptance Testing:** 7 PASS / 1 BLOCKED
+- **Mock Workflow:** Verified
+- **Gemini Live API:** Successful response not yet verified
+- **Final Regression:** 71/71 PASS
+  (Windows, Python 3.12.3)
 
 ## Why this project
 
