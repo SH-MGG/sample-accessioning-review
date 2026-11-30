@@ -1,23 +1,38 @@
 # Project Status
 
-**Updated:** 2026-11-29 KST  
-**Phase:** 9 — configuration and documentation; final local verification pending.
+**Updated:** 2026-11-30 KST
+
+**Phase:** 9 — configuration, documentation and final local regression completed.
 
 ## Current baseline
 
-- Patch B commit `6612948`, 71/71 automated cases passed on owner Windows environment.
-- Core mock-mode PoC implemented: 14 fields, 16 rules, 25 synthetic records, 20 deterministic findings, 8 mock flags.
-- Initial UAT 7 PASS / 1 BLOCKED. Patch B manual checklist reported passing; Patch A S0016 screenshot confirmed, remaining checklist not individually confirmed.
-- Live Gemini response not verified (repeated 503); model set to provider-recommended `gemini-3.8-flash`.
-- Patch C updates setup and reports; final pytest and UI checks are pending.
+- Core Mock-mode PoC implemented: 14 fields, 16 rules, 25 synthetic records, 20 deterministic findings and 8 mock flags.
+- Patch B commit `6612948`: 71/71 automated tests passed.
+- Patch C final local regression: 71/71 automated tests passed (Windows, Python 3.12.3).
+- Gemini SDK version 3.6.1 verified; `pip check` reported no broken requirements.
+- Initial manual UAT: 7 PASS / 1 BLOCKED.
+- Patch B manual checklist reported passing; Patch A S0016 screenshot confirmed, remaining checklist not individually confirmed.
+- Mock workflow demonstrated and documented with application screenshots.
+- Gemini Live response remains unverified due to repeated HTTP 503 errors. Live UAT remains BLOCKED.
+- Project portfolio, source code, development records and validation evidence are published on GitHub.
+- Clean-environment installation and comprehensive UI verification remain unverified.
 
 ## Source of truth and handover
 
-Read README, AI_GUIDELINES, rule specification, fictional SOP, development log, validation report, UAT report, issue log and independent review matrix. Git history is the source of truth. Preserve local audit logs; do not commit keys or runtime exports. Only synthetic data permitted. No clinical/GxP compliance claim.
+Read README, AI_GUIDELINES, rule specification, fictional SOP, development log, validation report, UAT report, issue log and independent review matrix.
+
+Git history is the source of truth. Preserve local audit logs; do not commit API keys or runtime exports. Only synthetic data permitted.
+
+This project is a personal proof of concept, not a validated clinical system or a demonstration of GMP/GxP compliance.
 
 ## Next steps
 
-Verify installed SDK version and dependencies, run final regression, confirm default reference date and UI, untrack runtime CSVs without deleting local copies, then commit. Live test remains optional to complete mock-mode portfolio, but must stay labeled BLOCKED until successful.
+- Retest Gemini Live integration when provider availability permits.
+- Keep Live UAT labeled BLOCKED until a successful response is verified.
+- Verify installation in a clean environment.
+- Consider future enhancements listed in the backlog below.
+
+The current Mock-mode portfolio baseline is complete.
 
 ## Future Enhancements / Backlog
 
